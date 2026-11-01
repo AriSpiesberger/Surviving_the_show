@@ -46,7 +46,7 @@ from prospects.model.train.exp_cdf_timing2 import BASE_PARAMS, _mono_string, sta
 from prospects.model.train.exp_cdf_timing4 import sweep_val
 from prospects.model.train.exp_macro_bc import feature_sets
 from prospects.model.train.exp_seq_d import EMB, SEQ_OUT
-from prospects.model.train.joint_xgb import _assemble, _prep_train
+from prospects.model.train.joint_xgb import _assemble, _prep_train, assemble_matrix
 
 _RUN = config.run()
 DB = str(config.model_db())
@@ -117,6 +117,9 @@ def main():
     ap.add_argument("--rank-mcw", type=float, default=1.0, help="min_child_weight for the rank arm (pre-scale)")
     ap.add_argument("--teacher", action="store_true",
                     help="MLB playing-time teacher: tch arm + v3t (v3 ceiling heads stacked on the teacher)")
+    ap.add_argument("--extra-csv", default=None, help="features keyed (player_id, snap_year), appended to the v3 components")
+    ap.add_argument("--extra-cols", nargs="*", default=None, help="exact columns or prefixes from --extra-csv (default all)")
+    ap.add_argument("--recent-hl", type=float, default=0.0, help="recency half-life in years for training rows (weights normalised to mean 1)")
     ap.add_argument("--out-dir", default=str(REPO_ROOT / "runs" / "experiments" / "exp_v3_all"))
     args = ap.parse_args()
     global ROUNDS, DB
@@ -206,11 +209,15 @@ def main():
     if cov_f < 0.98 or cov_v < 0.98:
         raise SystemExit("embedding cache does not cover this split; rerun exp_v3_inera to rebuild it")
 
-    fl, Y = _assemble(fit_base, H_MAX)
-    fl = stamp_extra_cols(fl)
+    if frac < 1.0:
+        fl, Y = _assemble(fit_base, H_MAX)
+        fl = stamp_extra_cols(fl)
+        X = fl[feats].values.astype(np.float32)
+        XA = fl[featsA].values.astype(np.float32)
+    else:
+        X, Y, fl = assemble_matrix(fit_base, H_MAX, feats, stamp_extra_cols)
+        XA = None
     del fit_base
-    X = fl[feats].values.astype(np.float32)
-    XA = fl[featsA].values.astype(np.float32) if frac < 1.0 else None
     h_arr = fl["h"].astype(int).to_numpy()
     yip_arr = fl["snap_offset"].to_numpy()
     era_ok = fl["snap_year"].to_numpy() >= args.cal_min_snap_year
@@ -228,11 +235,30 @@ def main():
     fold_of = {p: i % 3 for i, p in enumerate(rng.permutation(uniq))}
     fold = np.array([fold_of.get(p, 0) for p in base_pid])
     W = np.where(is_twin, args.twin_weight, 1.0).astype(np.float32)
+    if args.recent_hl > 0:
+        W = W * 0.5 ** ((snap_arr.max() - snap_arr) / args.recent_hl).astype(np.float32)
+        W = (W / W.mean()).astype(np.float32)
+    extra_mat = None
+    if args.extra_csv:
+        e_ = pd.read_csv(args.extra_csv)
+        pick = args.extra_cols
+        ecols = [c for c in e_.columns if c not in ("player_id", "snap_year")
+                 and (not pick or any(c == q or c.startswith(q) for q in pick))]
+        e_ = e_[["player_id", "snap_year"] + ecols]
+        k_ = pd.DataFrame({"player_id": pids, "snap_year": snap_arr.astype(int)})
+        X = np.hstack([X, k_.merge(e_, on=["player_id", "snap_year"], how="left")[ecols].to_numpy(np.float32)])
+        k_ = val_base[["player_id", "snap_year"]].astype({"snap_year": int})
+        extra_mat = k_.merge(e_, on=["player_id", "snap_year"], how="left")[ecols].to_numpy(np.float32)
+        feats = feats + ecols
+        print(f"[v3all] + {len(ecols)} extra features from {args.extra_csv}", flush=True)
     tick(f"{len(X):,} fit rows ({int(is_twin.sum()):,} synthetic, weight {args.twin_weight:g}), {len(feats)} features")
 
     # val design matrices per horizon, control trajectories
-    subs = [stamp_extra_cols(add_cond_cols(val_base, h))[feats].values.astype(np.float32)
+    feats0 = [f for f in feats if extra_mat is None or f not in ecols]
+    subs = [stamp_extra_cols(add_cond_cols(val_base, h))[feats0].values.astype(np.float32)
             for h in range(1, H_MAX + 1)]
+    if extra_mat is not None:
+        subs = [np.hstack([s_, extra_mat]) for s_ in subs]
     sv = sweep_val(bagA["models"], featsA, val_base)
     yip_v = sv["snap_offset"].to_numpy()
     yf = sv["years_fwd"].to_numpy()

@@ -41,7 +41,7 @@ from sklearn.preprocessing import StandardScaler
 
 
 from prospects.model.joint import (  # noqa: E402
-    EVENTS, FEAT_COND, H_MAX, PUBLISH_H, expand_long, prep_base,
+    EVENTS, FEAT_COND, H_MAX, PUBLISH_H, add_cond_cols, expand_long, prep_base,
 )
 
 # Eligibility gate (matches v2.0): drop snaps where the event already fired by
@@ -81,6 +81,41 @@ def _assemble(base: pd.DataFrame, h_max: int):
         Y[:, k] = (trig.notna() & (trig > snap)
                    & (trig <= snap + hcol)).to_numpy(np.float32)
     return long_df, Y
+
+
+def assemble_matrix(base: pd.DataFrame, h_max: int, feats: list[str], stamp):
+    """_assemble + stamp + X, one horizon at a time, without ever holding the full long frame:
+    (X float32, Y, meta frame with ids / horizon / snap / eligibility). Same rows, order and values
+    as `stamp(_assemble(base, h_max)[0])[feats]`; peak memory ~8 GB instead of 25+ (2026-11-01)."""
+    meta_cols = ["player_id", "h", "snap_offset", "snap_year"] + [c for c in base.columns if c.startswith("eligible_")]
+    Xs, Ys, metas = [], [], []
+    for h in range(1, h_max + 1):
+        sub, y = _assemble_h(base, h)
+        if not len(sub):
+            continue
+        sub = stamp(sub)
+        Xs.append(sub[feats].to_numpy(np.float32, na_value=np.nan))
+        Ys.append(y)
+        metas.append(sub[meta_cols])
+        del sub
+    return np.vstack(Xs), np.vstack(Ys), pd.concat(metas, ignore_index=True)
+
+
+def _assemble_h(base: pd.DataFrame, h: int):
+    sub = base[base["years_fwd"] >= h]
+    if sub.empty:
+        return sub, np.empty((0, len(EVENTS)), np.float32)
+    sub = add_cond_cols(sub, h).dropna(subset=FEAT_COND).reset_index(drop=True)
+    snap, hcol = sub["snap_year"].astype(float), sub["h"].astype(float)
+    Y = np.empty((len(sub), len(EVENTS)), dtype=np.float32)
+    for k, ev in enumerate(EVENTS):
+        col = f"trigger_{ev}"
+        if col not in sub.columns:
+            Y[:, k] = 0.0
+            continue
+        trig = pd.to_numeric(sub[col], errors="coerce")
+        Y[:, k] = (trig.notna() & (trig > snap) & (trig <= snap + hcol)).to_numpy(np.float32)
+    return sub, Y
 
 
 def main():

@@ -246,7 +246,7 @@ STAR_COMPONENT_COLS = (
 )
 
 # Last year for which we have outcomes resolved.
-MAX_OBS_YEAR = 2025
+MAX_OBS_YEAR = int(__import__("os").environ.get("PROSPECT_MAX_OBS_YEAR", "2025"))
 
 
 def _last_active_year(player: dict, stats_by_pid: dict) -> int | None:

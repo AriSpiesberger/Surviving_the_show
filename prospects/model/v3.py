@@ -135,13 +135,19 @@ def _embed(encoder, net, tok, frame):
     return _seq().embed(net, tok, frame)
 
 
+def _join_extra(frame, csv, cols):
+    """Season features kept outside the panel, keyed (player_id, snap_year), for the v3 GBM heads only."""
+    e = pd.read_csv(Path(config.REPO_ROOT) / csv, usecols=["player_id", "snap_year"] + list(cols))
+    return frame.merge(e.drop_duplicates(["player_id", "snap_year"]), on=["player_id", "snap_year"], how="left")
+
+
 def build(fit_csv, aug_csv, base_xgb, base_cal, out, out_cal, db, events, seeds=5, epochs=8,
           max_entry=2020, cal_min_snap_year=2008, threads=16, log=print, modes=None, mix=0.5,
-          encoder="gru", td_lambda=0.5):
+          encoder="gru", td_lambda=0.5, extra_csv=None, extra_cols=None, nhaz_nets=1, extra_events=None, reuse_encoder=None):
     """Train a v3 bundle on fit_csv (+ aug_csv) and write it plus the merged calibrators."""
     from prospects.model.train.exp_cdf_timing2 import stamp_extra_cols
     from prospects.model.train.exp_macro_bc import feature_sets
-    from prospects.model.train.joint_xgb import _assemble, _prep_train
+    from prospects.model.train.joint_xgb import _prep_train, assemble_matrix
     sq = _seq()
     torch.set_num_threads(threads)
     t0 = time.time()
@@ -168,36 +174,61 @@ def build(fit_csv, aug_csv, base_xgb, base_cal, out, out_cal, db, events, seeds=
     tick(f"fit {fit_base.player_id.nunique():,} players, snaps <= {snap_cap}")
 
     # ---- encoder: 3 out-of-fold encoders for the training rows, one full encoder --------
-    tok = _make_tokens(encoder, db)
-    tok.fit_scaler(set(fit_base.player_id), snap_cap)
-    pl = np.array(sorted(set(fit_base.player_id)))
-    fold_of = {p: i % 3 for i, p in enumerate(np.random.default_rng(11).permutation(pl))}
-    fb = fit_base.drop_duplicates(["player_id", "snap_year"]).copy()
-    fb["fold"] = fb.player_id.map(fold_of)
-    samples = sq.sample_frame(fb, snap_cap)
-    samples["fold"] = samples.player_id.map(fold_of)
-    parts = []
-    for k in range(3):
-        net = _train_encoder(encoder, tok, samples[samples.fold != k], epochs, 100 + k)
-        b = fb[fb.fold == k]
-        parts.append(_pack(b, _embed(encoder, net, tok, b)))
-        tick(f"encoder fold {k}: {len(b):,} snapshots embedded out-of-fold")
-    net_full = _train_encoder(encoder, tok, samples, epochs, 200)
-    tick("full encoder trained")
-    emb_df = pd.concat(parts, ignore_index=True)
+    if reuse_encoder:                   # same data + recipe: the bundle's encoder and its out-of-fold embeddings
+        with open(reuse_encoder, "rb") as fh:
+            rb = pickle.load(fh)
+        z = np.load(Path(reuse_encoder).with_suffix(".oof_emb.npz"), allow_pickle=True)
+        emb_df = pd.concat([pd.DataFrame({"player_id": z["pid"], "snap_year": z["snap"]}),
+                            pd.DataFrame(z["emb"], columns=emb_cols)], axis=1)
+        enc_state, tok_mu, tok_sd, tok_width = rb["encoder_state"], rb["tok_mu"], rb["tok_sd"], rb["tok_width"]
+        del rb, z
+        tick(f"encoder reused from {reuse_encoder}")
+    else:
+        tok = _make_tokens(encoder, db)
+        tok.fit_scaler(set(fit_base.player_id), snap_cap)
+        pl = np.array(sorted(set(fit_base.player_id)))
+        fold_of = {p: i % 3 for i, p in enumerate(np.random.default_rng(11).permutation(pl))}
+        fb = fit_base.drop_duplicates(["player_id", "snap_year"]).copy()
+        fb["fold"] = fb.player_id.map(fold_of)
+        samples = sq.sample_frame(fb, snap_cap)
+        samples["fold"] = samples.player_id.map(fold_of)
+        parts = []
+        for k in range(3):
+            net = _train_encoder(encoder, tok, samples[samples.fold != k], epochs, 100 + k)
+            b = fb[fb.fold == k]
+            parts.append(_pack(b, _embed(encoder, net, tok, b)))
+            tick(f"encoder fold {k}: {len(b):,} snapshots embedded out-of-fold")
+        net_full = _train_encoder(encoder, tok, samples, epochs, 200)
+        tick("full encoder trained")
+        emb_df = pd.concat(parts, ignore_index=True)
+        np.savez_compressed(Path(out).with_suffix(".oof_emb.npz"), pid=emb_df.player_id.to_numpy().astype(str),
+                            snap=emb_df.snap_year.to_numpy(), emb=emb_df[emb_cols].to_numpy(np.float32))
+        enc_state, tok_mu, tok_sd = _state_bytes(net_full), tok.mu, tok.sd
+        tok_width = 2 * getattr(tok, "n_num", len(sq.NUM)) + 1
+        del samples, fb, parts, tok, net_full
     fit_base = fit_base.merge(emb_df, on=["player_id", "snap_year"], how="left")
+    if extra_csv:
+        fit_base = _join_extra(fit_base, extra_csv, extra_cols)
 
     # ---- neural hazard component (exp_nhaz, "nhaz"), only if the spec asks for it ---------
     want_nhaz = any("nhaz" in (modes or {}).get(ev, []) for ev in events
                     if isinstance((modes or {}).get(ev), (list, tuple)))
-    nhaz = (_build_nhaz(fit_base, [c for c in fs["B"] if c != "h_centered"], db, epochs, cal_min_snap_year, tick)
-            if want_nhaz else None)
+    nhaz = None
+    if want_nhaz:
+        ck = Path(out).with_suffix(".nhaz_ck.pkl")      # an hour of training: survive a later failure
+        if ck.exists():
+            with open(ck, "rb") as fh:
+                nhaz = pickle.load(fh)
+            tick(f"nhaz restored from {ck}")
+        else:
+            nhaz = _build_nhaz(fit_base, [c for c in fs["B"] if c != "h_centered"], db, epochs, cal_min_snap_year, tick, nhaz_nets)
+            with open(ck, "wb") as fh:
+                pickle.dump(nhaz, fh)
 
     # ---- per-event GBM bags with cross-fit HYip2 calibrators -----------------------------
-    fl, Y = _assemble(fit_base, H_MAX)
-    fl = stamp_extra_cols(fl)
+    feats = feats + list(extra_cols or [])
+    X, Y, fl = assemble_matrix(fit_base, H_MAX, feats, stamp_extra_cols)
     del fit_base
-    X = fl[feats].values.astype(np.float32)
     h_arr = fl["h"].astype(int).to_numpy()
     yip_arr = fl["snap_offset"].to_numpy()
     era_ok = fl["snap_year"].to_numpy() >= cal_min_snap_year
@@ -302,11 +333,15 @@ def build(fit_csv, aug_csv, base_xgb, base_cal, out, out_cal, db, events, seeds=
     if any(ev == "MLB_DEBUT" or "cond" in spec[ev] or "tdcond" in spec[ev] for ev in events):
         debut_oof, debut_bag = oof_and_bag(yd, elig("MLB_DEBUT"), 242)
         tick(f"MLB_DEBUT v3: cross-fit + {seeds}-seed bag")
+    if extra_cols:                     # debut's heads above always see them; other events only if listed
+        n_core, X_extra = X.shape[1] - len(extra_cols), X[:, -len(extra_cols):].copy()
     for ev in events:
         k = EVENTS.index(ev)
         y = Y[:, k].astype(np.float32)
         m = elig(ev)
         heads[ev] = {}
+        if extra_cols:                 # an all-missing column is never split on
+            X[:, n_core:] = X_extra if (not extra_events or ev in extra_events) else np.nan
         for comp in spec[ev]:
             if comp == "base":
                 continue
@@ -364,10 +399,10 @@ def build(fit_csv, aug_csv, base_xgb, base_cal, out, out_cal, db, events, seeds=
               "debut_td_bag": dtd.get("bag"), "td_lambda": td_lambda,
               "nhaz": {k: v for k, v in nhaz.items() if k != "cals"} if nhaz else None,
               "teacher": {k: v for k, v in teacher.items() if k != "oof_sq"} if teacher else None,
-              "feature_names": feats, "keep_raw": raw_all,
-              "encoder_state": _state_bytes(net_full), "n_static": len(sq.STATIC), "encoder": encoder,
-              "tok_width": 2 * getattr(tok, "n_num", len(sq.NUM)) + 1,
-              "tok_mu": tok.mu, "tok_sd": tok.sd, "seq_out": sq.SEQ_OUT, "snap_cap": snap_cap,
+              "feature_names": feats, "keep_raw": raw_all, "extra_csv": extra_csv, "extra_cols": extra_cols, "extra_events": extra_events,
+              "encoder_state": enc_state, "n_static": len(sq.STATIC), "encoder": encoder,
+              "tok_width": tok_width,
+              "tok_mu": tok_mu, "tok_sd": tok_sd, "seq_out": sq.SEQ_OUT, "snap_cap": snap_cap,
               "params": PARAMS, "rounds": ROUNDS, "h_max": H_MAX, "publish_h": PUBLISH_H,
               "built": time.strftime("%Y-%m-%d %H:%M")}
     Path(out).parent.mkdir(parents=True, exist_ok=True)
@@ -387,10 +422,10 @@ def build(fit_csv, aug_csv, base_xgb, base_cal, out, out_cal, db, events, seeds=
     return bundle
 
 
-def _build_nhaz(fit_base, tab_cols, db, epochs, cal_min_snap_year, tick):
+def _build_nhaz(fit_base, tab_cols, db, epochs, cal_min_snap_year, tick, nets=1):
     """Train the neural hazard component (architecture D, exp_nhaz): 3 player-fold nets for
-    cross-fit calibration + one full net. Returns what scoring needs, plus per-event HYip2
-    calibrators fit on the cross-fit cumulative predictions."""
+    cross-fit calibration + `nets` full nets, averaged when scoring. Returns what scoring needs,
+    plus per-event HYip2 calibrators fit on the cross-fit cumulative predictions."""
     from prospects.model.joint import realized_by_h
     from prospects.model.train.exp_nhaz import EV4, predict, train_net
     from prospects.model.train.exp_seq_c import TokensRank
@@ -410,7 +445,10 @@ def _build_nhaz(fit_base, tab_cols, db, epochs, cal_min_snap_year, tick):
         net = train_net(tok, frame[tr].reset_index(drop=True), T[tr], epochs, 300 + f, lambda m: None)
         oof[fold == f] = predict(net, tok, frame[fold == f], T[fold == f])
         tick(f"nhaz: fold {f} cross-fit")
-    net = train_net(tok, frame, T, epochs, 400, lambda m: None)
+    states = []
+    for s_ in range(nets):
+        states.append(_state_bytes(train_net(tok, frame, T, epochs, 400 + s_, lambda m: None)))
+        tick(f"nhaz: full net {s_ + 1}/{nets}")
     yf, snap, yip = frame.years_fwd.to_numpy(), frame.snap_year.to_numpy(), frame.snap_offset.to_numpy()
     cals = {}
     for k, ev in enumerate(EV4):
@@ -423,7 +461,7 @@ def _build_nhaz(fit_base, tab_cols, db, epochs, cal_min_snap_year, tick):
         cals[ev] = HYip2Calibrator().fit(np.clip(np.concatenate(pp), 1e-7, 1 - 1e-7), np.concatenate(hh),
                                          np.concatenate(yp), np.concatenate(yy))
     tick("nhaz: full net + calibrators")
-    return {"state": _state_bytes(net), "tab_cols": tab_cols, "mu": mu, "sd": sd, "miss": miss,
+    return {"state": states[0], "states": states, "tab_cols": tab_cols, "mu": mu, "sd": sd, "miss": miss,
             "tok_mu": tok.mu, "tok_sd": tok.sd, "tok_width": 2 * tok.n_num + 1, "n_tab": T.shape[1],
             "events": list(EV4), "cals": cals}
 
@@ -440,10 +478,14 @@ def _score_nhaz(nh, d, db):
     from prospects.model.train.exp_seq_c import TokensRank
     tok = TokensRank(db, rank_tokens=True)
     tok.mu, tok.sd = nh["tok_mu"], nh["tok_sd"]
-    net = NHaz(nh["tok_width"], nh["n_tab"], len(_seq().STATIC))
-    net.load_state_dict(torch.load(io.BytesIO(nh["state"])))
-    net.eval()
-    return predict(net, tok, d, _nhaz_tab(d, nh["tab_cols"], nh["mu"], nh["sd"], nh["miss"]))
+    T = _nhaz_tab(d, nh["tab_cols"], nh["mu"], nh["sd"], nh["miss"])
+    out = []
+    for state in nh.get("states") or [nh["state"]]:
+        net = NHaz(nh["tok_width"], nh["n_tab"], len(_seq().STATIC))
+        net.load_state_dict(torch.load(io.BytesIO(state)))
+        net.eval()
+        out.append(predict(net, tok, d, T))
+    return np.mean(out, axis=0)
 
 
 def is_v3(bundle: dict) -> bool:
@@ -559,6 +601,8 @@ def score_v3(bundle: dict, df: pd.DataFrame, db: str):
     emb = _pack(snaps, _embed(encoder, net, tok, snaps))
     d = d.drop(columns=[c for c in emb.columns if c.startswith("seq_emb_")], errors="ignore")
     d = d.merge(emb, on=["player_id", "snap_year"], how="left")
+    if bundle.get("extra_csv"):
+        d = _join_extra(d, bundle["extra_csv"], bundle["extra_cols"])
     feats, h_max = bundle["feature_names"], int(bundle.get("h_max", H_MAX))
     publish_h = int(bundle.get("publish_h", PUBLISH_H))
     subs = [stamp_extra_cols(add_cond_cols(d, h))[feats].values.astype(np.float32) for h in range(1, h_max + 1)]
@@ -641,6 +685,11 @@ def main():
     b.add_argument("--encoder", choices=ENCODERS, default="gru")
     b.add_argument("--max-entry", type=int, default=2020)
     b.add_argument("--threads", type=int, default=16)
+    b.add_argument("--reuse-encoder", default=None, help="v3 bundle built on the same data: skip encoder training")
+    b.add_argument("--nhaz-nets", type=int, default=1, help="full neural hazard nets to average")
+    b.add_argument("--extra-csv", default=None, help="features keyed (player_id, snap_year), repo-relative")
+    b.add_argument("--extra-cols", nargs="*", default=None)
+    b.add_argument("--extra-events", nargs="*", default=None, help="events whose heads use the extra features (default all)")
     b.add_argument("--td-lambda", type=float, default=0.5, help="weight of the hard label in the td component")
     r = sub.add_parser("recalibrate")
     r.add_argument("--heldout-xgb", required=True)
@@ -655,7 +704,7 @@ def main():
         spec = {kv.split("=", 1)[0]: kv.split("=", 1)[1].split(",") for kv in a.spec}
         build(a.fit, a.aug_long, a.base_xgb, a.base_cal, a.out, a.out_cal, a.db, list(spec),
               seeds=a.seeds, epochs=a.epochs, max_entry=a.max_entry, threads=a.threads, encoder=a.encoder,
-              td_lambda=a.td_lambda,
+              td_lambda=a.td_lambda, extra_csv=a.extra_csv, extra_cols=a.extra_cols, nhaz_nets=a.nhaz_nets, extra_events=a.extra_events, reuse_encoder=a.reuse_encoder,
               log=lambda m: print(m, flush=True), modes=spec)
 
 

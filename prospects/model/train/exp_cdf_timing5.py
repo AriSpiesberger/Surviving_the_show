@@ -34,7 +34,7 @@ from prospects import config
 from prospects.config import REPO_ROOT
 from prospects.model.joint import EVENTS, H_MAX, PUBLISH_H, prep_base
 from prospects.model.joint2 import HYip2Calibrator, attach_raw_features
-from prospects.model.train.joint_xgb import _assemble, _prep_train
+from prospects.model.train.joint_xgb import _prep_train, assemble_matrix
 from prospects.model.train.exp_cdf_timing import (
     per_h_metrics, score_lasso_timing, timing_report, weighted_ap_at,
 )
@@ -141,11 +141,10 @@ def main():
     val_base = attach_raw_features(val_base, args.db, keep_raw)
     print(f"  [{(time.time()-t0)/60:,.1f}m]")
 
-    fit_long, Y_fit = _assemble(fit_base, H_MAX)
-    fit_long = stamp_extra_cols(fit_long)
+    X, Y_fit, fit_long = assemble_matrix(fit_base, H_MAX, feats, stamp_extra_cols)
+    del fit_base
     print(f"  fit long: {len(fit_long):,} rows "
           f"[{(time.time()-t0)/60:,.1f}m]")
-    X = fit_long[feats].values.astype(np.float32)
 
     fit_pids = fit_long["player_id"].to_numpy()
     h_arr = fit_long["h"].astype(int).to_numpy()
