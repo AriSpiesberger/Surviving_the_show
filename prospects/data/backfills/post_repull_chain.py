@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import sqlite3
 
+from prospects.data.backfills import outcomes_api
 from prospects.data.backfills.post_dedup_verify import verify
 from prospects.data.sources.outcomes import pull_outcomes
 from prospects.core.storage import ProspectDB
@@ -77,6 +78,8 @@ def main():
     db = ProspectDB("prospects.db")
     summary = pull_outcomes(db, verbose=True)
     print(f"  outcomes summary: {summary}")
+    # pull_outcomes reads Lahman, which stops at 2021: put the 2022+ careers back
+    outcomes_api.apply("prospects.db")
 
     # 3. Sync career_outcomes to snapshot
     print("\n[3/4] Syncing career_outcomes: prospects.db -> prospects_snapshot.db")

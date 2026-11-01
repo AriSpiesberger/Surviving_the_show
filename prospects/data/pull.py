@@ -92,8 +92,11 @@ def phase_draft(db: ProspectDB, start: int, end: int) -> None:
 
 def phase_outcomes(db: ProspectDB) -> None:
     banner("PHASE: CAREER OUTCOMES (training labels)")
+    from prospects.data.backfills import outcomes_api
     from prospects.data.sources.outcomes import pull_outcomes
     pull_outcomes(db, verbose=True)
+    # pull_outcomes reads Lahman, which stops at 2021: put the 2022+ careers back
+    outcomes_api.apply(str(db.db_path))
     print(f"\nOutcomes pull complete. Total outcomes in DB: {db.count_outcomes()}")
 
 

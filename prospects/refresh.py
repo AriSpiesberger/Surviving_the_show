@@ -82,7 +82,7 @@ NON_BLOCKING = {"evaluate"}
 # modelling change is now:
 #     prospects-refresh --from split --skip hazards --skip prod \
 #                       --skip calibrators --skip buylist
-STEP_ORDER = ["tests", "backup", "pull", "repair", "mlb_seasons", "outcomes",
+STEP_ORDER = ["tests", "backup", "pull", "repair", "mlb_seasons", "mlb_people", "mlb_awards", "outcomes",
               "birthdates", "ages", "rankings_ages", "biometrics", "woba", "percentiles", "pre2005_context", "snapshot",
               "baselines", "split", "oof", "evaluate", "hazards", "prod",
               "calibrators", "buylist"]
@@ -184,6 +184,11 @@ def build_plan(args) -> list[tuple[str, str, object]]:
         # Lahman it carries the batted-ball and pitch-level detail.
         ("mlb_seasons", "MLB season lines from the stats API",
          _py("prospects.data.backfills.mlb_seasons_stitch")),
+        # post_repull_chain rebuilds the career labels from these two files (outcomes_api).
+        ("mlb_people", "MLB debut dates and yearly PA / IP from the stats API",
+         [sys.executable, "-u", str(REPO_ROOT / "tools" / "fetch_mlb_people.py")]),
+        ("mlb_awards", "All-Star selections and major awards from the stats API",
+         [sys.executable, "-u", str(REPO_ROOT / "tools" / "fetch_mlb_awards.py")]),
         ("outcomes", "rebuild career_outcomes post-dedup + verify",
          _py("prospects.data.backfills.post_repull_chain")),
         # Both derive columns on season_stats from the rows the pull just
