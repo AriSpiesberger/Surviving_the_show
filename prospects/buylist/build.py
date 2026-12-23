@@ -288,6 +288,18 @@ def main():
             return values
         return _cal_fn(values, event, h)
 
+    # Published probabilities come from the SAME calibrated trajectory evaluation scores
+    # (apply_calibrators_frame: calibrate every horizon, then running max across h), so
+    # P(debut <= 2y) <= P(<= 3y) <= ... holds on the sheet exactly as it does in evaluation
+    # (2026-11-03; before, each horizon was calibrated on its own with no monotone step).
+    traj = apply_calibrators_frame(scored, cal_bundle) if args.calibrators else scored
+
+    def _published(ev, h):
+        col = f"xp_{ev}_h{h}"
+        if col in traj.columns:
+            return traj[col].to_numpy()
+        return _cal(scored[f"xp_{ev}"].to_numpy(), ev, h)   # legacy bundles without a trajectory
+
     # Ceiling/context events reported at the publish horizon (h=6).
     for ev in args.events:
         if ev == "MLB_DEBUT":
@@ -295,7 +307,7 @@ def main():
         raw = scored[f"xp_{ev}"].to_numpy()
         if cal is not None:
             df[f"p_lasso_{ev}_raw"] = raw
-        df[f"p_lasso_{ev}"] = _cal(raw, ev, 6)
+        df[f"p_lasso_{ev}"] = _published(ev, 6)
     # DEBUT IS A TRAJECTORY, not one number: emit P(MLB debut <= h) at every
     # requested horizon (default 2y/3y/4y/6y), each with its own calibrator.
     # dh (default 3y) is the thesis that drives the filter/sort.
@@ -308,7 +320,7 @@ def main():
         raw = scored[col].to_numpy()
         if cal is not None:
             df[f"p_lasso_MLB_DEBUT_{h}y_raw"] = raw
-        df[f"p_lasso_MLB_DEBUT_{h}y"] = _cal(raw, "MLB_DEBUT", h)
+        df[f"p_lasso_MLB_DEBUT_{h}y"] = _published("MLB_DEBUT", h)
     # Thesis column (filter/sort) = the debut-horizon slice.
     df["p_lasso_MLB_DEBUT"] = df[f"p_lasso_MLB_DEBUT_{dh}y"]
     if cal is not None:
@@ -323,8 +335,6 @@ def main():
     # Legacy bundles keep the Lasso timing model.
     if is_bag_bundle(bundle):
         print(f"Timing from the calibrated debut CDF (median + q25-q75)")
-        traj = (apply_calibrators_frame(scored, cal_bundle)
-                if args.calibrators else scored)
         tim = cdf_timing(traj, "MLB_DEBUT")
         df["time_to_debut"] = tim["t_med"].to_numpy()
         df["debut_eta_lo"] = tim["t_q25"].to_numpy()

@@ -1,10 +1,10 @@
 """Copy a finished evaluation report from runs/ (local) into results/ (in git).
 
-Evaluations write to runs/<tag>/evaluation/, which git ignores, so unfinished work never shows up on
+Evaluations write under runs/<tag>/, which git ignores, so unfinished work never shows up on
 GitHub by itself. Run this only when a report is final, then review the diff.
 
-    python -m evals.publish --version v2.4                                   # runs/current/evaluation
-    python -m evals.publish --version v3.5 --from runs/cand/evaluation_v3
+    python -m evals.publish --version v3.5                    # runs/current/evaluation_v3
+    python -m evals.publish --version v3.6 --from runs/cand/evaluation_v3
 """
 from __future__ import annotations
 
@@ -46,8 +46,8 @@ def publish(src: Path, version: str, results_dir: Path = RESULTS_DIR) -> list[Pa
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--version", required=True, help="Folder under results/, e.g. v3.5.")
-    ap.add_argument("--from", dest="src", default=str(config.run().evaluation),
-                    help="Report directory to publish (default: runs/current/evaluation).")
+    ap.add_argument("--from", dest="src", default=str(config.run().root / "evaluation_v3"),
+                    help="Report directory to publish (default: runs/current/evaluation_v3).")
     args = ap.parse_args()
     written = publish(Path(args.src), args.version)
     print(f"Published {len(written)} files to {written[-1].parent}")

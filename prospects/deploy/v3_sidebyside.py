@@ -29,15 +29,38 @@ _RUN = config.run()
 THR_V3 = str(_RUN.yip_thresholds(60)).replace("p60", "v3_p60")
 DEFAULT_ENCODER = "transformer_rank"   # adopted 2026-09-23 (full-size screen, exp_v3_all_trf)
 
+# The production recipe (v3h, promoted 2026-11-04; built by models/v3.5/build.sh): extra
+# neural-hazard heads for the ceilings, MiLB month/platoon features for debut and established, and
+# the screened skill features for debut only. The extras are static files: rebuild them
+# (tools/features/build_skill_features.py, then build_v3_extras.py) when a new season's stats land.
+PROD_SPEC = ("MLB_DEBUT=base,v3,nhaz", "TOP_100_PROSPECT=base,haz",
+             "ESTABLISHED_MLB=base,v3,cond,haz,nhaz,nhaz", "STAR_PLUS_ELITE=cond,haz,nhaz")
+NHAZ_NETS = 3
+EXTRA_CSV = "reference/v3_extras/features_v3g.csv"
+SKILL_COLS = REPO_ROOT / "reference" / "v3_extras" / "v3g_cols.txt"
+CUR_COLS = ("tr_h_d_woba tr_h_l_woba tr_h_top_share tr_h_top_first_month tr_h_n_levels tr_h_last_month "
+            "tr_h_gap_months pl_h_opp_woba pl_h_same_woba pl_h_gap_woba pl_h_same_share tr_p_d_kbb tr_p_l_kbb "
+            "tr_p_top_share tr_p_top_first_month tr_p_n_levels tr_p_last_month tr_p_gap_months tr_p_d_outs_per_g "
+            "tr_p_outs_per_g_late tr_p_gs_share_late pl_p_opp_kbb pl_p_same_kbb pl_p_gap_kbb pl_p_same_share").split()
+# the frozen-forward test attached to the weekly evaluation pages (evals/build_frozen_forward.sh 2019)
+FORWARD_DIR = REPO_ROOT / "runs" / "ff2019" / "evaluation_forward"
+
+
+def extra_args():
+    skill = SKILL_COLS.read_text().split()
+    return ["--extra-csv", EXTRA_CSV, "--extra-cols", *CUR_COLS, *skill,
+            "--extra-events", "MLB_DEBUT", "ESTABLISHED_MLB", "--extra-debut-only", *skill]
+
 
 def v3_build_steps(encoder=DEFAULT_ENCODER, seeds=5, threads="16", spec=None, build=True):
-    """(label, cmd) steps: held-out v3 (base v2.4), v3.5 (base v2.5), recalibration, v3's own
-    per-yip thresholds. Shared by this runner and prospects.deploy.weekly_score."""
+    """(label, cmd) steps: held-out v3 (base v2.4), v3.5 (base v2.5), recalibration, evaluation
+    and report, v3's own per-yip thresholds. Shared by this runner and prospects.deploy.weekly_score."""
     py, models, scratch = sys.executable, _RUN.models, _RUN.scratch
     aug = str(_RUN.training / "recent_long.csv")
     all_long = str(_RUN.training / "oof_all_long.csv")
-    ev = (["--spec", *spec] if spec else []) + ["--seeds", str(seeds), "--threads", str(threads),
-                                                "--encoder", encoder]
+    ev = ["--spec", *(spec or PROD_SPEC), "--seeds", str(seeds), "--threads", str(threads),
+          "--encoder", encoder, "--nhaz-nets", str(NHAZ_NETS), *extra_args()]
+    eval_dir = str(_RUN.root / "evaluation_v3")
     steps = []
     if build:
         steps += [
@@ -53,12 +76,19 @@ def v3_build_steps(encoder=DEFAULT_ENCODER, seeds=5, threads="16", spec=None, bu
                          *ev]),
         ]
     steps += [
-        # monotone Platt per horizon, fit on the held-out v3's val predictions, written into both
-        # calibrator files: fixes the ceiling under-prediction without changing the order
+        # monotone Platt per horizon, fit on the held-out v3's val predictions (snaps >= 2008),
+        # written into both calibrator files: fixes the ceiling under-prediction without changing the order
         ("v3/recalibrate", [py, "-m", "prospects.model.v3", "recalibrate",
                             "--heldout-xgb", str(models / "v3.pkl"),
                             "--heldout-cal", str(models / "calibrators_v3.pkl"),
-                            "--write", str(models / "calibrators_v3.pkl"), str(models / "calibrators_v3.5.pkl")]),
+                            "--write", str(models / "calibrators_v3.pkl"), str(models / "calibrators_v3.5.pkl"),
+                            "--min-snap", "2008"]),
+        # the evaluation sheet (held-out v3, out-of-sample calibration check) and its pages
+        ("v3/eval", [py, "-m", "evals.run", "--xgb", str(models / "v3.pkl"),
+                     "--calibrators", str(models / "calibrators_v3.pkl"), "--threshold", "0.6",
+                     "--out-dir", eval_dir]),
+        ("v3/report", [py, "-m", "evals.report", "--in-dir", eval_dir]
+                      + (["--forward-dir", str(FORWARD_DIR)] if FORWARD_DIR.exists() else [])),
         # held-out v3 on the held-out val slice -> its own per-yip P60 thresholds
         ("v3/thresholds", [py, "-m", "prospects.buylist.build", "--xgb", str(models / "v3.pkl"),
                            "--calibrators", str(models / "calibrators_v3.pkl"), "--thresholds-out", THR_V3,
@@ -90,7 +120,7 @@ def v3_sheet_cmd(out_all, out_final, extra=None):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--spec", nargs="*", default=None,
-                    help="EVENT=comp,... (default: prospects.model.v3.DEFAULT_SPEC)")
+                    help="EVENT=comp,... (default: PROD_SPEC)")
     ap.add_argument("--seeds", type=int, default=5)
     ap.add_argument("--encoder", default=DEFAULT_ENCODER, choices=["gru", "transformer_rank"])
     ap.add_argument("--threads", default="16")

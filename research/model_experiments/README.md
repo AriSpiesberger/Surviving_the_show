@@ -45,7 +45,13 @@ on stay in `prospects/model/train/`.
   does not see.
 - A walk-forward test that feeds hazard outputs to a second stage must use out-of-fold hazards for
   training rows. `exp_walkforward_h.py` is the correct template; results from `exp_walkforward2/3/4`
-  stack arms are not comparable.
+  stack arms are not comparable. None of them froze the v3 layer or the final calibrator; the
+  frozen-forward build (`evals/build_frozen_forward.sh`, `evals/frozen_forward.py`)
+  does, and supersedes them as the test of printed probabilities on a later cohort. Origin 2019:
+  the sheet rule held (printed 0.749, realized 0.723), debut AP 0.634, levels below the cutoff and
+  ceiling events 1.2–1.7× hot.
+- A calibrator fitted on the validation rows must be tested on other rows. Fitted on every era it
+  also ran 5-16% hot on 2008+ snaps; fit the deployment era only.
 - New real players helped. Most other levers did not.
 
 ## All scripts

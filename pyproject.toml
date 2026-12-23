@@ -22,6 +22,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest"]
+ops = ["psutil"]          # ops/when_resources_allow.py
 research = ["pyarrow", "playwright"]
 
 [project.scripts]

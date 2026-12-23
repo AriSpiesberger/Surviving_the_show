@@ -64,6 +64,10 @@ def main() -> int:
     dt = time.time() - t0
     print(f"\n[daily_data] DONE in {dt:.1f}s  rows={total:,}  "
           f"failures={len(failures)}")
+    # Dated copy of the season as of today (the API only ever returns the latest line).
+    from prospects.deploy.forward_archive import archive_stats, safe
+    from pathlib import Path
+    safe(archive_stats, Path(args.db), season)
     if failures:
         for lv, st, err in failures:
             print(f"  - {lv}/{st}: {err}", file=sys.stderr)

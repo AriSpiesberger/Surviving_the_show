@@ -5,7 +5,10 @@ Code that measures the models. The published numbers are in [`results/`](../resu
 | Module | Question it answers |
 |---|---|
 | `run.py` | How well does a model rank and calibrate on held-out players? Writes the metric tables |
-| `report.py` | Turns the v2.4 tables into readable pages |
+| `calibration_check.py` | Do printed probabilities match reality for players the calibrator never saw? |
+| `frozen_forward.py` | Would the model have worked in the past? Grades a pipeline trained blind after a chosen season |
+| `build_frozen_forward.sh` | Trains that blind pipeline |
+| `report.py` | Turns the metric tables into readable pages |
 | `paired.py` | Is model A better than model B on identical players? Uses a paired bootstrap |
 | `leak_audit.py` | Does any feature or promoted model leak the outcome? The weekly retrain stops if it fails |
 | `publish.py` | Copies a finished report from `runs/` into `results/` |
@@ -18,16 +21,15 @@ Run from the repo root. The models and data are local, so a fresh clone has to t
 python -m evals.run --xgb runs/current/models/v3.pkl \
     --calibrators runs/current/models/calibrators_v3.pkl --threshold 0.6 \
     --out-dir runs/current/evaluation_v3
+python -m evals.report
 python evals/leak_audit.py
 ```
 
 Evaluations write to `runs/`, which git ignores. When a report is final, publish it:
 
 ```bash
-python -m evals.publish --version v3.5 --from runs/current/evaluation_v3
+python -m evals.publish --version v3.5
 ```
-
-`report.py` contains text specific to v2.4, so don't use it on another version's tables.
 
 ## How models are scored
 

@@ -10,6 +10,11 @@ Checked-in inputs. Paths are defined in `prospects/config.py`.
 | `transactions/` | Transaction and organization features, team maps |
 | `awards/` | MiLB honours features |
 | `showcase/` | Futures Game and winter-league features |
+| `milb_splits/` | MiLB monthly and left/right splits |
+| `fielding/`, `park_factors/` | Fielding lines and park factors |
+| `v3_extras/` | Columns the v3.5 extra features use; the feature file itself is rebuilt locally |
+| `competition/` | Depth at a prospect's position (tested, not in production) |
+| `mlb_awards/`, `mlb_people/` | MLB awards, careers and biographical data behind the outcome labels |
 | `prices/` | Buy-list price reference |
 | `prices/daily/` | Daily eBay snapshots written by `deploy/daily_prices.py` |
 | `milb_baselines.json` | League medians by level |

@@ -37,8 +37,12 @@
    rates are available at every level; the split between them is not.
 6. ~~Batted-ball direction unavailable below MLB.~~ **Closed** — see
    § 2.1. Spray angle and pull% are computable at every level back to 2007.
-7. **STAR_PLUS_ELITE needs isotonic recalibration** at h≥4.
+7. ~~STAR_PLUS_ELITE needs isotonic recalibration at h≥4.~~ **Closed**: the final per-horizon
+   Platt calibrates it, and the out-of-sample check (cross-fit by player) reads predicted ÷ observed
+   ≈ 1.0 at every horizon. Fitted on earlier cohorts it still runs hot on later ones (era drift).
 8. **The 2026 draft class pull is broken** (`draft_align` / `ncaa_bbStats`) and
    has been accepted as low priority.
-9. **Established, All-Star and award labels stop at 2021.** `career_outcomes` is built from a Lahman
-   copy that ends there, so later stars count as negatives in training.
+9. ~~Established, All-Star and award labels stop at 2021.~~ **Closed 2026-11-01**: `career_outcomes`
+   was built from a Lahman copy that ends in 2021, so later stars counted as negatives. The labels
+   are now rebuilt from the MLB Stats API (`data/backfills/outcomes_api.py`, wired into the refresh)
+   with the same rules; 98.9% agree with Lahman on 2006–21.

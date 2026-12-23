@@ -10,23 +10,27 @@ The published model. For each player it estimates the probability of four career
 | Used for | The buy list: players with P(debut within 3 years) of at least 60% |
 | Code | `prospects/model/v3.py` |
 | Held-out version | `v3.pkl`, the same recipe without the held-out players |
+| In production since | 2026-11-04 (built as candidate `v3h`) |
 
 ## Components
 
-Each event is an equal-weight blend of calibrated models:
+Each event is a blend of calibrated models, equally weighted unless noted:
 
 | Event | Components |
 |---|---|
 | MLB debut | `base`, `v3`, `nhaz` |
 | Top-100 prospect | `base`, `haz` |
-| Established MLB player | `base`, `v3`, `cond`, `haz` |
-| Star or elite | `cond`, `haz` |
+| Established MLB player | `base`, `v3`, `cond`, `haz`, `nhaz` (double weight) |
+| Star or elite | `cond`, `haz`, `nhaz` |
 
 - `base`: the [v2.5 base layer](../v2.4/README.md)
 - `v3`: gradient boosting over player features and a transformer's reading of the season history
 - `cond`: P(debut) times P(event given debut)
 - `haz`: a year-by-year gradient-boosted hazard model
-- `nhaz`: a year-by-year neural hazard model
+- `nhaz`: a year-by-year neural hazard model, averaged over three networks
+
+Debut and established also use month-by-month and left/right split features. Debut alone adds
+plate-discipline, batted-ball and defensive features.
 
 ## Files
 
@@ -39,14 +43,17 @@ Local only, in `runs/current/models/`:
 
 ## Build
 
-The [weekly retrain](../../docs/runbook.md#the-weekly-retrain) builds every version in order. To
-rebuild only v3 and v3.5 on top of an existing base layer:
+[`build.sh`](build.sh) builds everything from scratch into `runs/v3h/`, without touching production.
+It takes hours, skips finished steps on a re-run, and needs the databases and feature files:
 
 ```bash
-python -m prospects.deploy.v3_sidebyside
+python ops/when_resources_allow.py -- bash models/v3.5/build.sh
 ```
+
+The [full retrain](../../docs/runbook.md#the-weekly-retrain) uses the same recipe.
 
 ## Limits
 
-- Established and star labels stop at 2021, so later stars were training negatives.
-- Calibration was fitted on the held-out players, so reported calibration is in-sample.
+- Established and star probabilities ran 1.2 to 1.9 times too high for listed players in the
+  [2019 blind test](../../results/v3.5/forward.md). Use them to rank players.
+- That test covers one year, and its window includes 2020, which had no minor-league season.

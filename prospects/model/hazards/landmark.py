@@ -306,7 +306,7 @@ def landmark_event_rows(
     Right-censoring at the LABEL year S+k:
       1) Drop rows for never-firers whose last_active < S+k (exited).
       2) Drop rows where S+k >= max_obs_year AND (S+k - start_year)
-         < min_years_to_fire — the event hasn't had time to fire yet.
+         < min_years_to_fire, whatever the outcome (symmetric, 2026-11-03).
 
     Returns
     -------
@@ -347,18 +347,20 @@ def landmark_event_rows(
             # year's recorded positives — the price of symmetric censoring.
             if label_year > max_obs_year:
                 break
+            # Too early in the career for a slow event in the final observed year: censor the
+            # cell WHATEVER the outcome (2026-11-03). Dropping only the negatives here kept the
+            # rare early positives, an outcome-dependent risk set that inflated the hazard.
+            if (right_censor and min_years_to_fire > 0
+                    and label_year >= max_obs_year
+                    and sy is not None
+                    and (label_year - sy) < min_years_to_fire):
+                break
             # Never fires by end of observation: y=0 if at-risk, dropped
             # if censored.
             if trig is None:
                 if right_censor:
                     if last is not None and label_year > last:
                         # Player exited before this label year.
-                        continue
-                    if (min_years_to_fire > 0
-                            and label_year >= max_obs_year
-                            and sy is not None
-                            and (label_year - sy) < min_years_to_fire):
-                        # Not enough time for the slow event to fire.
                         continue
                 landmark_idx.append(i)
                 k_arr.append(k)

@@ -428,11 +428,10 @@ def labels_and_eligibility(
     Right-censoring (when right_censor=True):
       1) Drop rows where yr > last_active_year for players whose event
          never fired (player exited baseball, no longer at risk).
-      2) Drop the final-observation-year row for players whose event has
-         not yet fired when there has not been enough time for the event
-         to plausibly fire from their entry year. Specifically, drop
-         rows where yr == max_obs_year AND (yr - start_year) <
-         min_years_to_fire AND event has not fired. This prevents recent
+      2) Drop the final-observation-year row when there has not been
+         enough time for the event to plausibly fire from the entry year:
+         yr == max_obs_year AND (yr - start_year) < min_years_to_fire,
+         whether or not the event fired (symmetric, 2026-11-03). This prevents recent
          draftees from being treated as confirmed negatives for slow
          events (ESTABLISHED, STAR, ELITE) when they simply haven't had
          time.
@@ -452,6 +451,25 @@ def labels_and_eligibility(
             eligible[i] = False
             continue
         trig = _trigger_year(p, event)
+        # Plausibility censor: too early in the career for the slow event to fire in the final
+        # observed year. Applied WHATEVER the outcome (2026-11-03); dropping only the negatives
+        # kept the early positives, an outcome-dependent risk set.
+        if right_censor and min_years_to_fire > 0 and yr >= max_obs_year:
+            pid = p["player_id"]
+            if pid not in start_year_cache:
+                dy = p.get("draft_year")
+                if dy is not None:
+                    start_year_cache[pid] = int(dy)
+                else:
+                    stat_yrs = [int(s["season_year"])
+                                for s in stats_by_pid.get(pid, [])
+                                if s.get("season_year") is not None]
+                    start_year_cache[pid] = (min(stat_yrs)
+                                             if stat_yrs else None)
+            sy = start_year_cache[pid]
+            if sy is not None and (yr - sy) < min_years_to_fire:
+                eligible[i] = False
+                continue
         if trig is None:
             if right_censor:
                 pid = p["player_id"]
@@ -462,23 +480,6 @@ def labels_and_eligibility(
                     # Player exited baseball before this year -> censored.
                     eligible[i] = False
                     continue
-                # Plausibility censor: still active but not enough time
-                # for the slow event to fire from entry.
-                if min_years_to_fire > 0 and yr >= max_obs_year:
-                    if pid not in start_year_cache:
-                        dy = p.get("draft_year")
-                        if dy is not None:
-                            start_year_cache[pid] = int(dy)
-                        else:
-                            stat_yrs = [int(s["season_year"])
-                                        for s in stats_by_pid.get(pid, [])
-                                        if s.get("season_year") is not None]
-                            start_year_cache[pid] = (min(stat_yrs)
-                                                     if stat_yrs else None)
-                    sy = start_year_cache[pid]
-                    if sy is not None and (yr - sy) < min_years_to_fire:
-                        eligible[i] = False
-                        continue
             # Never triggered, still at risk -> eligible, label 0.
             eligible[i] = True
             y[i] = 0

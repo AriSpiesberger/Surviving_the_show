@@ -83,12 +83,13 @@ def _pack(frame, e):
                       pd.DataFrame(e, columns=_emb_cols())], axis=1)
 
 
-def _fit_gbm(X, y, feats, seed, obj=None, qid=None, mcw=None):
+def _fit_gbm(X, y, feats, seed, obj=None, qid=None, mcw=None, mono=True):
     from prospects.model.train.exp_cdf_timing2 import BASE_PARAMS, _mono_string
     p = dict(BASE_PARAMS)
     p.update(PARAMS)
     p["seed"] = seed
-    p["monotone_constraints"] = _mono_string(feats)
+    if mono:                    # P(by h) rises with h; an annual hazard need not, so "haz" passes mono=False
+        p["monotone_constraints"] = _mono_string(feats)
     if mcw is not None:
         p["min_child_weight"] = mcw
     if obj:
@@ -143,7 +144,8 @@ def _join_extra(frame, csv, cols):
 
 def build(fit_csv, aug_csv, base_xgb, base_cal, out, out_cal, db, events, seeds=5, epochs=8,
           max_entry=2020, cal_min_snap_year=2008, threads=16, log=print, modes=None, mix=0.5,
-          encoder="gru", td_lambda=0.5, extra_csv=None, extra_cols=None, nhaz_nets=1, extra_events=None, reuse_encoder=None):
+          encoder="gru", td_lambda=0.5, extra_csv=None, extra_cols=None, nhaz_nets=1, extra_events=None, reuse_encoder=None,
+          extra_debut_only=None):
     """Train a v3 bundle on fit_csv (+ aug_csv) and write it plus the merged calibrators."""
     from prospects.model.train.exp_cdf_timing2 import stamp_extra_cols
     from prospects.model.train.exp_macro_bc import feature_sets
@@ -243,14 +245,14 @@ def build(fit_csv, aug_csv, base_xgb, base_cal, out, out_cal, db, events, seeds=
     def elig(ev):
         return (fl[f"eligible_{ev}"] == 1).to_numpy() if f"eligible_{ev}" in fl.columns else np.ones(len(Y), bool)
 
-    def oof_and_bag(y, m, seed0):
+    def oof_and_bag(y, m, seed0, **kw):
         """3-fold cross-fit raw predictions on ALL rows (training on m) + a bag on all of m."""
         oof = np.full(len(y), np.nan)
         for f in range(3):
-            b = _fit_gbm(X[m & (fold != f)], y[m & (fold != f)], feats, seed0 + f)
+            b = _fit_gbm(X[m & (fold != f)], y[m & (fold != f)], feats, seed0 + f, **kw)
             oof[fold == f] = b.predict(xgb.DMatrix(X[fold == f], feature_names=feats))
             del b
-        return oof, [_fit_gbm(X[m], y[m], feats, seed0 + 900 + s) for s in range(seeds)]
+        return oof, [_fit_gbm(X[m], y[m], feats, seed0 + 900 + s, **kw) for s in range(seeds)]
 
     def oof_only(y, m, seed0, **kw):
         oof = np.full(len(y), np.nan)
@@ -342,6 +344,9 @@ def build(fit_csv, aug_csv, base_xgb, base_cal, out, out_cal, db, events, seeds=
         heads[ev] = {}
         if extra_cols:                 # an all-missing column is never split on
             X[:, n_core:] = X_extra if (not extra_events or ev in extra_events) else np.nan
+            if extra_debut_only and ev != "MLB_DEBUT":   # debut-only columns stay out of every other head
+                for c in extra_debut_only:
+                    X[:, n_core + list(extra_cols).index(c)] = np.nan
         for comp in spec[ev]:
             if comp == "base":
                 continue
@@ -356,7 +361,7 @@ def build(fit_csv, aug_csv, base_xgb, base_cal, out, out_cal, db, events, seeds=
             elif comp == "haz":        # discrete-time hazard: P(in year h | not yet)
                 y_prev = np.where(has_prev, y[ip], 0.0)
                 at_risk = (h_arr == 1) | (has_prev & (y_prev == 0))
-                q, bagh = oof_and_bag((y - y_prev).astype(np.float32), m & at_risk, 800 + 10 * k)
+                q, bagh = oof_and_bag((y - y_prev).astype(np.float32), m & at_risk, 800 + 10 * k, mono=False)
                 surv = np.full(len(q), np.nan)
                 for hh in range(1, H_MAX + 1):
                     idx = np.where(h_arr == hh)[0]
@@ -399,7 +404,7 @@ def build(fit_csv, aug_csv, base_xgb, base_cal, out, out_cal, db, events, seeds=
               "debut_td_bag": dtd.get("bag"), "td_lambda": td_lambda,
               "nhaz": {k: v for k, v in nhaz.items() if k != "cals"} if nhaz else None,
               "teacher": {k: v for k, v in teacher.items() if k != "oof_sq"} if teacher else None,
-              "feature_names": feats, "keep_raw": raw_all, "extra_csv": extra_csv, "extra_cols": extra_cols, "extra_events": extra_events,
+              "feature_names": feats, "keep_raw": raw_all, "extra_csv": extra_csv, "extra_cols": extra_cols, "extra_events": extra_events, "extra_debut_only": extra_debut_only,
               "encoder_state": enc_state, "n_static": len(sq.STATIC), "encoder": encoder,
               "tok_width": tok_width,
               "tok_mu": tok_mu, "tok_sd": tok_sd, "seq_out": sq.SEQ_OUT, "snap_cap": snap_cap,
@@ -533,7 +538,7 @@ def _logit(p):
     return np.log(p / (1 - p))
 
 
-def recalibrate(heldout_xgb, heldout_cal, val_csv, db, cal_files, max_entry=2020, log=print):
+def recalibrate(heldout_xgb, heldout_cal, val_csv, db, cal_files, max_entry=2020, min_snap=2008, log=print):
     """Fit PlattByH per covered event on the held-out v3's (mixed, calibrated) val trajectory and
     write it into every calibrator file in cal_files for those events."""
     from prospects.model.joint import realized_by_h
@@ -546,13 +551,16 @@ def recalibrate(heldout_xgb, heldout_cal, val_csv, db, cal_files, max_entry=2020
     cb0 = dict(cb0, calibrators={e: c for e, c in cb0["calibrators"].items() if e not in events})
     scored = apply_calibrators_frame(scored, cb0)
     yf = scored["years_fwd"].to_numpy()
+    # fit on the deployment era only, like the base calibrators (cal_min_snap_year): fitted on every
+    # era, the Platt ran 5-16% hot on 2008+ snaps (2026-11-03 out-of-sample check)
+    era = (scored["snap_year"] >= min_snap).to_numpy()
     recal = {}
     for ev in events:
         el = (scored[f"eligible_{ev}"] == 1).to_numpy() if f"eligible_{ev}" in scored.columns \
             else np.ones(len(scored), bool)
         P, H, Yv = [], [], []
         for h in range(1, H_MAX + 1):
-            m = (yf >= h) & el
+            m = (yf >= h) & el & era
             if not m.any():
                 continue
             P.append(scored.loc[m, f"xp_{ev}_h{h}"].to_numpy(float))
@@ -571,7 +579,8 @@ def recalibrate(heldout_xgb, heldout_cal, val_csv, db, cal_files, max_entry=2020
             cb = pickle.load(fh)
         cb["calibrators"] = dict(cb["calibrators"])
         cb["calibrators"].update(recal)
-        cb["v3_recal"] = "PlattByH on held-out v3 val predictions"
+        cb["v3_recal"] = f"PlattByH on held-out v3 val predictions, snaps >= {min_snap}"
+        cb["v3_recal_min_snap"] = min_snap
         with open(f, "wb") as fh:
             pickle.dump(cb, fh)
         log(f"[v3-recal] wrote recalibrators for {list(recal)} into {f}")
@@ -690,6 +699,7 @@ def main():
     b.add_argument("--extra-csv", default=None, help="features keyed (player_id, snap_year), repo-relative")
     b.add_argument("--extra-cols", nargs="*", default=None)
     b.add_argument("--extra-events", nargs="*", default=None, help="events whose heads use the extra features (default all)")
+    b.add_argument("--extra-debut-only", nargs="*", default=None, help="extra columns only the MLB_DEBUT heads may use")
     b.add_argument("--td-lambda", type=float, default=0.5, help="weight of the hard label in the td component")
     r = sub.add_parser("recalibrate")
     r.add_argument("--heldout-xgb", required=True)
@@ -697,14 +707,17 @@ def main():
     r.add_argument("--val", default=str(config.run().oof_val_long))
     r.add_argument("--db", default=str(config.model_db()))
     r.add_argument("--write", nargs="+", required=True, help="calibrator files to receive the recalibrators")
+    r.add_argument("--min-snap", type=int, default=2008, help="fit on snaps from this year on")
     a = ap.parse_args()
     if a.cmd == "recalibrate":
-        recalibrate(a.heldout_xgb, a.heldout_cal, a.val, a.db, a.write, log=lambda m: print(m, flush=True))
+        recalibrate(a.heldout_xgb, a.heldout_cal, a.val, a.db, a.write, min_snap=a.min_snap,
+                    log=lambda m: print(m, flush=True))
     if a.cmd == "build":
         spec = {kv.split("=", 1)[0]: kv.split("=", 1)[1].split(",") for kv in a.spec}
         build(a.fit, a.aug_long, a.base_xgb, a.base_cal, a.out, a.out_cal, a.db, list(spec),
               seeds=a.seeds, epochs=a.epochs, max_entry=a.max_entry, threads=a.threads, encoder=a.encoder,
               td_lambda=a.td_lambda, extra_csv=a.extra_csv, extra_cols=a.extra_cols, nhaz_nets=a.nhaz_nets, extra_events=a.extra_events, reuse_encoder=a.reuse_encoder,
+              extra_debut_only=a.extra_debut_only,
               log=lambda m: print(m, flush=True), modes=spec)
 
 

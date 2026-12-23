@@ -1,32 +1,32 @@
 {
-  "model": "runs/ext3/models/v3.pkl",
-  "val_long": "runs/ext3/training/oof_val_long.csv",
+  "model": "runs/current/models/v3.pkl",
+  "val_long": "runs/current/training/oof_val_long.csv",
   "eval_horizon": 6,
-  "weighted_ap": 0.46624569247520914,
+  "weighted_ap": 0.46597205427517896,
   "per_event": [
     {
       "event": "TOP_100_PROSPECT",
-      "ap": 0.4961445109156258,
-      "auc": 0.9720644453677986,
-      "ap_lift": 45.055562510642766
+      "ap": 0.5029866429283595,
+      "auc": 0.9712474775962071,
+      "ap_lift": 45.676905889080786
     },
     {
       "event": "MLB_DEBUT",
-      "ap": 0.6027891407748178,
-      "auc": 0.9321526924612004,
-      "ap_lift": 7.0688910769722835
+      "ap": 0.6071646729998506,
+      "auc": 0.9330739477387852,
+      "ap_lift": 7.120202818691421
     },
     {
       "event": "ESTABLISHED_MLB",
-      "ap": 0.3933320938056095,
-      "auc": 0.9402734680639661,
-      "ap_lift": 14.440673717809267
+      "ap": 0.40995583282450543,
+      "auc": 0.9389637892513454,
+      "ap_lift": 12.660695318782633
     },
     {
       "event": "STAR_PLUS_ELITE",
-      "ap": 0.2361735761051747,
-      "auc": 0.9551471770637368,
-      "ap_lift": 54.63173336937479
+      "ap": 0.20258844962332892,
+      "auc": 0.9529641131736423,
+      "ap_lift": 38.34230165277464
     }
   ]
 }

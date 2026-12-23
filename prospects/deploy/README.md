@@ -6,7 +6,8 @@ The scheduled jobs, run through [`ops/run_job.ps1`](../../ops/run_job.ps1). The
 | Module | Purpose |
 |---|---|
 | `daily_data.py` | Pull current-season stats into `prospects.db` |
-| `weekly_score.py` | Full retrain, leak-audit gate and buy list |
+| `weekly_score.py` | Scores players and builds the buy list. The scheduled job reuses the current models; run by hand it retrains first |
+| `forward_archive.py` | Saves dated copies of stats and predictions to `archive/`, outside git |
 | `v3_sidebyside.py` | Build v3 and v3.5 beside the live sheet without replacing it |
 | `daily_prices.py` | eBay buy-now prices for the buy list and holdings |
 | `debut_comps.py` | eBay comps for recent debuts |

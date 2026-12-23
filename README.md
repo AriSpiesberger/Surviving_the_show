@@ -9,27 +9,28 @@ probabilities into a buy list for Bowman 1st Chrome autographs.
 event is a blend of gradient-boosted, hazard and sequence-encoder components, trained on draft
 classes from 1988 onward plus international signees.
 
-Held-out results for players the model never trained on, from
-[`results/v3.5`](results/v3.5/README.md):
+Results for players the model never trained on, measured by average precision (AP; higher is
+better), from [`results/v3.5`](results/v3.5/README.md):
 
-| Event | AP at 3 years | AP at 6 years | AUC at 6 years |
-|---|---:|---:|---:|
-| MLB debut | 0.574 | 0.603 | 0.932 |
-| Top-100 prospect | 0.527 | 0.496 | 0.972 |
-| Established MLB player | 0.326 | 0.393 | 0.940 |
-| Star or elite | 0.141 | 0.236 | 0.955 |
+| Event | AP at 3 years | AP at 6 years |
+|---|---:|---:|
+| MLB debut | 0.578 | 0.607 |
+| Top-100 prospect | 0.538 | 0.503 |
+| Established MLB player | 0.321 | 0.410 |
+| Star or elite | 0.139 | 0.203 |
 
-Established and star labels stop at 2021, so those two rows are affected by missing later careers.
-[Results](results/README.md) compares versions and lists the caveats.
-
-The buy list keeps players with at least a 60% chance of debuting within three years.
+The buy list keeps players with at least a 60% chance of debuting within three years. To test that
+rule, the whole pipeline was retrained using only what was known in 2019. It would have listed 235
+players at an average 74.9% chance of debuting within three years, and 72.3% did. The established
+and star probabilities ran too high in the same test, so treat those as rankings. The
+[results page](results/README.md) has the details and caveats.
 
 ## Repository layout
 
 | Folder | Contents |
 |---|---|
 | [`models/`](models/README.md) | A card per model version: what it is, how it is built |
-| [`evals/`](evals/README.md) | Evaluation code: metrics, model comparison, leak audit |
+| [`evals/`](evals/README.md) | Evaluation code: metrics, calibration, frozen-forward test, leak audit |
 | [`results/`](results/README.md) | Published evaluation reports by version |
 | [`prospects/`](prospects/README.md) | The Python package: data, features, model code, buy list, deployment |
 | [`tools/`](tools) | Hand-run scripts for scraping and feature building |

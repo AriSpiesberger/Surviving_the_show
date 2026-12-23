@@ -62,3 +62,8 @@ env/
 *.swo
 .DS_Store
 Thumbs.db
+
+# Generated feature files over GitHub's size limits (rebuild: tools/features/build_skill_features.py, build_v3_extras.py)
+reference/skill/features.csv
+reference/skill/features_screen.csv
+reference/v3_extras/features_v3g.csv

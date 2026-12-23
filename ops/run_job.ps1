@@ -65,7 +65,10 @@ $BuyList = Join-Path $RepoRoot 'runs\current\buy_lists\final.csv'
 
 switch ($Job) {
     'daily_data'    { $Args = @('-m', 'prospects.deploy.daily_data') }
-    'weekly_score'  { $Args = @('-m', 'prospects.deploy.weekly_score', '--season', "$Season") }
+    # Rescore with the frozen production models (2026-11-12): the forward archive wants every
+    # week's predictions from one fixed model, and the v3h retrain (~6h) outruns the task's 2h
+    # limit anyway. Retrain by hand: python -m prospects.deploy.weekly_score --season <year>
+    'weekly_score'  { $Args = @('-m', 'prospects.deploy.weekly_score', '--season', "$Season", '--skip-retrain') }
     'daily_prices'  { $Args = @('-m', 'prospects.deploy.daily_prices', '--buy-list', $BuyList) }
     'daily_digest'  { $Args = @('-m', 'prospects.deploy.alerts') }
 }

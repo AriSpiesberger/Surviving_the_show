@@ -14,7 +14,6 @@ STAR_PLUS_ELITE} we build:
   per_bucket_validation.csv      one row per (bucket × event)
   per_yip_validation.csv         one row per (snap_offset × event)
   per_level_validation.csv       one row per (current_level × event)
-  walkforward.csv                long format, per (event, snap_offset)
   headline.json                  weighted-AP + per-event APs at threshold 0.5
 
 All cells emit: n, pos, base_rate, auc, ap, ap_lift, plus threshold-0.5
@@ -293,9 +292,21 @@ def main():
         apply_calibrators_frame, load_calibrators, score_trajectory,
     )
     df, _bundle = score_trajectory(XGB_PKL, df, str(DB))
+    honest = None
     if args.calibrators:
         print(f"Calibrating with {Path(args.calibrators).name}...")
-        df = apply_calibrators_frame(df, load_calibrators(args.calibrators))
+        cb = load_calibrators(args.calibrators)
+        scored = df
+        df = apply_calibrators_frame(scored, cb)
+        # The final Platt (v3 recalibrate) is fitted on these same val rows, so test it on rows
+        # it never saw: player cross-fit and earlier-cohorts-only (calibration_check).
+        recal_evs = [e for e, c in cb["calibrators"].items() if type(c).__name__ == "PlattByH"]
+        if recal_evs:
+            from evals.calibration_check import check
+            pre = apply_calibrators_frame(
+                scored, dict(cb, calibrators={e: c for e, c in cb["calibrators"].items() if e not in recal_evs}))
+            honest = check(pre, df, recal_evs, fit_min_snap=int(cb.get("v3_recal_min_snap", 2008)))
+            del pre
 
     print(f"Joining current level...")
     df = _join_current_level(df, str(DB))
@@ -352,8 +363,8 @@ def main():
                 level_rows.append(row)
     _write_table(level_rows, OUT_DIR / "per_level_validation.csv")
 
-    # ---- walkforward.csv (event × snap_offset long) ----
-    _write_table(yip_rows, OUT_DIR / "walkforward.csv")
+    # (walkforward.csv was dropped 2026-11-03: it was this per-yip table under a misleading name,
+    # not a test on a later cohort; see evals.frozen_forward for that)
 
     # ---- per_horizon.csv: the trajectory-quality curve. For each h, evaluate
     # xp_<event>_h{h} vs realized-within-h on the rows resolved at that h. ----
@@ -398,7 +409,23 @@ def main():
                     "event": ev, "h": h, "bucket": b, "n": len(s),
                     "avg_pred": ap_, "actual": ac, "diff": ac - ap_,
                 })
-    _write_table(rel_rows, OUT_DIR / "reliability.csv")
+    if honest is None:
+        _write_table(rel_rows, OUT_DIR / "reliability.csv")
+    else:
+        # reliability.csv = the cross-fitted calibrator (out of sample); the production
+        # calibrator on its own fitting rows is kept beside it for contrast only
+        _write_table(rel_rows, OUT_DIR / "reliability_insample.csv")
+        srows, brows = honest
+        _write_table(srows, OUT_DIR / "calibration_summary.csv")
+        _write_table(brows, OUT_DIR / "reliability_by_scheme.csv")
+        cf = [{k: v for k, v in r.items() if k != "scheme"} for r in brows
+              if r["scheme"] == "crossfit" and r["h"] in (3, 6)]
+        _write_table(cf, OUT_DIR / "reliability.csv")
+        print("\n=== out-of-sample calibration (h3/h6): ratio, intercept, slope, ECE ===")
+        for r in srows:
+            if r["h"] in (3, 6):
+                print(f"  {r['event']:<18} h{r['h']} {r['scheme']:<9} n={r['n']:>6} ratio {r['ratio']:.2f} "
+                      f"int {r['intercept']:+.2f} slope {r['slope']:.2f} ece {r['ece']:.4f}")
 
     # ---- headline.json ----
     weighted_ap = 0.0

@@ -205,7 +205,6 @@ def run_retrain() -> int:
                                "--xgb", str(models / "joint_xgb_v2.4.pkl"),
                                "--calibrators", str(models / "calibrators_v2.4.pkl"),
                                "--threshold", "0.6"], None),
-        ("retrain/v2.4-report", [py, "-m", "evals.report"], None),
         ("retrain/v2.4-thresholds", [py, "-m", "prospects.buylist.build",
                                      "--xgb", str(models / "joint_xgb_v2.4.pkl"),
                                      "--calibrators", str(models / "calibrators_v2.4.pkl"),
@@ -219,8 +218,8 @@ def run_retrain() -> int:
                                   "--source", v25_dir, "--bag-name", "joint_xgb_exp5_bag.pkl",
                                   "--version", "v2.5"], None),
     ]
-    # v3 (adopted 2026-09-23): encoder + per-event component blends over v2.4 (held-out, for
-    # thresholds) and v2.5 (100%, for the sheet). Adds ~2.5 h to the retrain.
+    # v3 (adopted 2026-09-23; v3h recipe since 2026-11-04): encoder + per-event component blends
+    # over v2.4 (held-out: thresholds, evaluation sheet) and v2.5 (100%, for the sheet). Adds ~3.5 h.
     from prospects.deploy.v3_sidebyside import v3_build_steps
     steps += [(f"retrain/{label}", cmd, None) for label, cmd in v3_build_steps(threads="16")]
     steps += [
@@ -347,6 +346,11 @@ def main():
         if rc != 0:
             print(f"[debut_comps] WARN: exited {rc}; buy list still valid",
                   flush=True)
+
+    # Forward archive: this week's predictions for every player, written before the outcomes.
+    if not args.score_only:
+        from prospects.deploy.forward_archive import archive_sheets, safe
+        safe(archive_sheets, args.season, _RUN)
 
     print(f"\n=== weekly_score season={args.season} OK ===")
     print(f"  snap long file: {snap_long}")

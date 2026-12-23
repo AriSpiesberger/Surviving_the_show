@@ -23,6 +23,9 @@ The published sheet is scored by v3.5, which blends this stack with further comp
 (MLB_DEBUT 2× weight, others 1×, per-event eligibility filters. Scores =
 `xp_<event>_h6` vs realized-within-6y, on rows resolved at h=6.)
 
+**These numbers predate the 2026-11 label fix.** Established and star outcomes after 2021 are missing
+here, so don't compare them with the v3.5 report. See the [results overview](../README.md).
+
 ## Details
 
 - [Evaluation notes and corrections](notes.md)

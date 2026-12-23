@@ -1,29 +1,26 @@
-# Held-out validation: v3
+# Held-out validation — v3.5 (v3h recipe)
 
-Metrics for `v3.pkl`, scored on players excluded from training. The published sheet uses v3.5, the
-same recipe refit on every player, so v3.5 has no held-out score of its own and this is its report
-card.
+Metrics for `runs/current/models/v3.pkl`, scored on the 15% validation players excluded from every training stage (`model/train/make_split`, seed 42; drafted ≤ 2020 plus international signees whose first season is ≤ 2020). The published sheet is scored by v3.5, the same recipe refit on every player, so v3.5 has no held-out score of its own and this is its report card. AP at 3 years: TOP_100_PROSPECT 0.538, MLB_DEBUT 0.578, ESTABLISHED_MLB 0.321, STAR_PLUS_ELITE 0.139.
 
-| Event | AP at 3 years | AP at 6 years | AUC at 6 years | Lift at 6 years |
-|---|---:|---:|---:|---:|
-| `MLB_DEBUT` | 0.574 | 0.603 | 0.932 | 7.1× |
-| `TOP_100_PROSPECT` | 0.527 | 0.496 | 0.972 | 45.1× |
-| `ESTABLISHED_MLB` | 0.326 | 0.393 | 0.940 | 14.4× |
-| `STAR_PLUS_ELITE` | 0.141 | 0.236 | 0.955 | 54.6× |
+## Headline (ALL bucket, h=6, threshold = 0.60)
 
-Weighted AP at 6 years is 0.466, with `MLB_DEBUT` counted twice.
+| Event | n | base% | AP | lift | AUC | spearman | precision | recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| TOP_100_PROSPECT | 35144 | 1.10% | **0.503** | 45.7× | 0.971 | 0.170 | 0.752 | 0.227 | 0.349 |
+| MLB_DEBUT | 35392 | 8.53% | **0.607** | 7.1× | 0.933 | 0.419 | 0.769 | 0.286 | 0.417 |
+| ESTABLISHED_MLB | 35392 | 3.24% | **0.410** | 12.7× | 0.939 | 0.269 | 0.713 | 0.111 | 0.192 |
+| STAR_PLUS_ELITE | 35392 | 0.53% | **0.203** | 38.3× | 0.953 | 0.114 | — | 0.000 | — |
+| **weighted-AP** | | | **0.466** | | | | | | |
 
-The calibration columns are in-sample: the final calibrator was fitted on these players. See the
-[caveats](../README.md#read-these-with-care) and the [model card](../../models/v3.5/README.md).
+(MLB_DEBUT 2× weight, others 1×, per-event eligibility filters. Scores =
+`xp_<event>_h6` vs realized-within-6y, on rows resolved at h=6.)
 
-## Files
+## Details
 
-| File | Contents |
-|---|---|
-| `headline.json` | The numbers above at the 6-year horizon |
-| `per_horizon.csv` | Metrics at each horizon from 1 to 10 years |
-| `reliability.csv` | Predicted probability buckets against realized rates |
-| `per_bucket_validation.csv` | Metrics by player bucket |
-| `per_yip_validation.csv` | Metrics by years in pro |
-| `per_level_validation.csv` | Metrics by level |
-| `walkforward.csv` | Walk-forward results |
+- [Evaluation notes and corrections](notes.md)
+- [Stack](stack.md)
+- [Calibration and reliability](reliability.md)
+- [Frozen-forward test](forward.md)
+- [Per-horizon trajectory](trajectory.md)
+- [Per-bucket, per-yip and per-level metrics](slices.md)
+- [Glossary and reproduction](reference.md)
