@@ -4,7 +4,7 @@ Static prose is templated here; every TABLE is rebuilt from the latest
 per_bucket / per_yip / per_level / thresholds CSVs + headline.json, so the
 README never drifts from the numbers.
 
-    python -m prospects.evaluation.report
+    python -m evals.report
 """
 from __future__ import annotations
 
@@ -127,7 +127,7 @@ def _write_pages(md: str, out: Path) -> None:
     index = "\n".join(f"- [{page}]({name})" for name, (page, _) in PAGES.items())
     out.write_text(
         f"{title}\n\n{intro}\n\nThe published sheet is scored by v3.5, which blends this stack with "
-        f"further components; its metrics are in [`../evaluation_v3`](../evaluation_v3).\n\n"
+        f"further components; its metrics are in [`../v3.5`](../v3.5).\n\n"
         f"{pick('Headline')}\n## Details\n\n{index}\n", encoding="utf-8")
     for name, (page, wanted) in PAGES.items():
         body = "\n\n".join(notes) + "\n" if wanted is None else "\n".join(pick(w) for w in wanted)
@@ -189,9 +189,9 @@ non-MLB season is ≤ 2020** (IFAs entered the split on 2026-09-10; before that
 the joint layer trained on ~14k of them but val held none, so they were never
 held-out-evaluated).
 
-**The sheet is scored by v2.5, not by the model evaluated here.** v2.5 is this
-same recipe refit on 100% of players (fit + val). It therefore has no held-out
-number of its own; v2.4 below is the recipe's report card, and the per-yip buy
+**The sheet is not scored by the model evaluated here.** v3.5 scores it, on top
+of v2.5, which is this same recipe refit on 100% of players (fit + val). v2.5
+therefore has no held-out number of its own; v2.4 below is the recipe's report card, and the per-yip buy
 thresholds are computed on THIS held-out run and passed to v2.5 as a file. The numbers below are the **deployable
 calibrated probabilities** (calibrators applied before metrics), and the
 calibrators were fit on cross-fitted OOF predictions — never on this val
@@ -223,7 +223,7 @@ label and both are cut:
    (100% covered every year, identical for debuted and never-debuted).
 
 Cost of honesty, same split: debut@3 AP **0.593 → 0.525**, debut@6 **0.611 →
-0.569**. Every number below is post-fix. `tools/leak_audit.py` re-runs the
+0.569**. Every number below is post-fix. `evals/leak_audit.py` re-runs the
 model-free checks (future-blindness of all features, outcome-dependent
 coverage, source stamping, identity across the split, banned features and
 staleness inside the promoted bundles) and gates the weekly sheet.
@@ -310,7 +310,7 @@ scout_is_scouted`) fed to the XGB. HOF_TRAJECTORY dropped from the event set.
 | Hazards (per-fold OOF, eval) | `runs/experiments/hz0_default/scratch/oof/fold[0-5]_hazards.pkl` | Each fold trained on the OTHER 5 (val pids excluded, partition verified). HistGBT, default HP (capacity retune measured NEUTRAL on the clean split), 325 features + the landmark offset k. Survival → censoring-aware. |
 | Hazards (production) | `runs/current/models/hazards.pkl` | 100% of ≤2020 data, default HP, **force-retrained on every refresh and weekly run** (it was silently frozen at 2026-09-08 until 2026-09-17). Scores the 2026 cohort. |
 | Conditional joint XGB | `runs/current/models/joint_xgb_v2.4.pkl` (`model/joint2.py`; trained via `model/train/exp_cdf_timing5.py`, incl. recent-cohort augmentation) | OOF stacked, resolved `(row, h)` pairs h=1..10, 251 features incl. 159 raw panel features (full coverage); ~45% of rows are international signees. 5-seed bag, depth 8 / mcw 100 / colsample 0.6 / lr 0.03, monotone in h. |
-| **Sheet scorer** | `runs/current/models/joint_xgb_v2.5.pkl` + `calibrators_v2.5.pkl` | The row above refit on 100% of players (fit + val). No held-out metric by construction; agreement with v2.4 on the 2026 pool: p3y correlation 0.994. |
+| **Base layer of the sheet scorer (v3.5)** | `runs/current/models/joint_xgb_v2.5.pkl` + `calibrators_v2.5.pkl` | The row above refit on 100% of players (fit + val). No held-out metric by construction; agreement with v2.4 on the 2026 pool: p3y correlation 0.994. |
 | Calibrators | `runs/current/models/calibrators_v2.4.pkl` | Per-event logistic over `[logit(p), h, yip, …]`, fit on 3-fold cross-fitted OOF predictions, snaps ≥ 2008 only (val never used). |
 | Timing | derived — calibrated debut CDF (`joint2.cdf_timing`) | No separate model: `pmf_j = F(j) − F(j−1)` off the calibrated trajectory. Clean-val debutees: median-MAE **1.04 yr** (Spearman 0.61); mean-MAE 1.13 (0.63). Lasso baseline: 1.29 / 0.56. |
 
@@ -441,9 +441,9 @@ python -m prospects.model.train.hazards --force
 python -m prospects.model.pipelines.prod --skip-xgb --skip-buylist
 
 # validation — calibrated, headline at the publish horizon (h={H})
-python -m prospects.evaluation.run --xgb runs/current/models/joint_xgb_v2.4.pkl \\
+python -m evals.run --xgb runs/current/models/joint_xgb_v2.4.pkl \\
     --calibrators runs/current/models/calibrators_v2.4.pkl --threshold 0.6 --eval-horizon {H}
-python -m prospects.evaluation.report
+python -m evals.report
 
 # buy list — P(debut <= {DH}y) thesis, CDF timing + debut window
 python -m prospects.buylist.build --xgb runs/current/models/joint_xgb_v2.4.pkl \\

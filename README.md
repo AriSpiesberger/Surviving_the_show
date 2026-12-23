@@ -10,7 +10,7 @@ event is a blend of gradient-boosted, hazard and sequence-encoder components, tr
 classes from 1988 onward plus international signees.
 
 Held-out results for players the model never trained on, from
-[`runs/current/evaluation_v3`](runs/current/evaluation_v3):
+[`results/v3.5`](results/v3.5/README.md):
 
 | Event | AP at 3 years | AP at 6 years | AUC at 6 years |
 |---|---:|---:|---:|
@@ -19,17 +19,23 @@ Held-out results for players the model never trained on, from
 | Established MLB player | 0.326 | 0.393 | 0.940 |
 | Star or elite | 0.141 | 0.236 | 0.955 |
 
+Established and star labels stop at 2021, so those two rows are affected by missing later careers.
+[Results](results/README.md) compares versions and lists the caveats.
+
 The buy list keeps players with at least a 60% chance of debuting within three years.
 
 ## Repository layout
 
 | Folder | Contents |
 |---|---|
-| [`prospects/`](prospects) | The Python package: data, features, model, evaluation, buy list, deployment |
-| [`tools/`](tools) | Hand-run scripts for scraping, feature building and auditing |
+| [`models/`](models/README.md) | A card per model version: what it is, how it is built |
+| [`evals/`](evals/README.md) | Evaluation code: metrics, model comparison, leak audit |
+| [`results/`](results/README.md) | Published evaluation reports by version |
+| [`prospects/`](prospects/README.md) | The Python package: data, features, model code, buy list, deployment |
+| [`tools/`](tools) | Hand-run scripts for scraping and feature building |
 | [`research/`](research) | Card-market backtests and retired model experiments |
 | [`reference/`](reference) | Checked-in inputs: scouting boards, rankings, price snapshots |
-| [`runs/`](runs) | Model runs; only the evaluation reports are in git |
+| [`runs/`](runs) | Local model runs and trained weights, not in git |
 | [`portfolio/`](portfolio) | Card holdings and alert state |
 | [`ops/`](ops) | Windows Task Scheduler jobs |
 | [`docs/`](docs) | Architecture, runbook and data notes |
@@ -65,6 +71,7 @@ is written to `runs/current/buy_lists/final.csv`.
 
 ## Documentation
 
+- [Results](results/README.md): how each version performs
 - [Architecture](docs/model/architecture.md): how the model works, stage by stage
 - [Runbook](docs/runbook.md): retraining, promoting a run, scheduled jobs
 - [Data](docs/data/README.md): sources, databases and known defects

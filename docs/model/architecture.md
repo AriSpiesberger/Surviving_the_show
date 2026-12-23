@@ -1,9 +1,9 @@
 # Architecture
 
-Data moves through `prospects/` in this order:
+Data moves through `prospects/` in this order, and [`evals/`](../../evals/README.md) scores the models:
 
 ```
-data/ -> features/ -> model/ -> evaluation/ + buylist/ -> deploy/
+data/ -> features/ -> model/ -> buylist/ -> deploy/
 ```
 
 ## Events

@@ -31,7 +31,7 @@ Start-ScheduledTask -TaskName 'SurvivingShow_daily_digest'
 2. Split, OOF folds, production hazards and the production joint model
 3. v2.4 (held-out) and v2.5 (all players) joint layers
 4. v3 held-out and v3.5 full builds, recalibration and thresholds
-5. `tools/leak_audit.py`, which stops the run if any check fails
+5. `evals/leak_audit.py`, which stops the run if any check fails
 6. The v2.5 fallback sheet, then the published v3.5 sheet
 
 The joint-layer step writes to `runs/experiments/exp_cdf_timing5/` and `promote_v22` reads from
@@ -40,7 +40,7 @@ there, so that folder is part of the live pipeline. Never delete it.
 Run the leak audit by hand after any data refresh or feature change:
 
 ```bash
-python tools/leak_audit.py
+python evals/leak_audit.py
 ```
 
 ## Manual runs
@@ -69,14 +69,16 @@ python -m prospects.refresh --tag cand --from split
 
 Results land in `runs/cand/`. Compare `runs/cand/evaluation/headline.json` with
 `runs/current/evaluation/headline.json`. To compare two bundles on identical rows, use
-`prospects/evaluation/paired.py`.
+`evals/paired.py`.
 
 ## Promoting a candidate
 
 1. Move the old run aside: `mv runs/current runs/backups/current_pre_<name>_<date>`.
 2. Move the new run in: `mv runs/cand runs/current`.
-3. Run `python tools/leak_audit.py`.
+3. Run `python evals/leak_audit.py`.
 4. Rebuild the sheet and review `runs/current/buy_lists/final.csv`.
+5. Publish the final report to `results/` with `python -m evals.publish`, and update the
+   [model card](../models/README.md).
 
 ## Data refreshes
 

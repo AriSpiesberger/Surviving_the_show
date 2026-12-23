@@ -3,6 +3,7 @@
 ## Model
 
 - [Architecture](model/architecture.md): the stack, stage by stage
+- [Model cards](../models/README.md): one page per version
 - [Feature panel](model/features.md): how point-in-time features are built
 
 ## Operations
@@ -21,5 +22,7 @@
 
 ## Results
 
-- [v3.5 evaluation](../runs/current/evaluation_v3/README.md): the published model
-- [v2.4 evaluation](../runs/current/evaluation/README.md): the base layer, with leak-correction notes
+- [Overview and version comparison](../results/README.md)
+- [v3.5](../results/v3.5/README.md): the published model
+- [v2.4](../results/v2.4/README.md): the base layer, with leak-correction notes
+- [Evaluation code](../evals/README.md): how the numbers are produced

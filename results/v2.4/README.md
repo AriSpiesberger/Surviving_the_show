@@ -8,7 +8,7 @@ non-MLB season is ≤ 2020** (IFAs entered the split on 2026-09-10; before that
 the joint layer trained on ~14k of them but val held none, so they were never
 held-out-evaluated).
 
-The published sheet is scored by v3.5, which blends this stack with further components; its metrics are in [`../evaluation_v3`](../evaluation_v3).
+The published sheet is scored by v3.5, which blends this stack with further components; its metrics are in [`../v3.5`](../v3.5).
 
 ## Headline (ALL bucket, h=6, threshold = 0.60)
 

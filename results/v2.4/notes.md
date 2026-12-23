@@ -1,8 +1,8 @@
 # Evaluation notes and corrections
 
-**The sheet is scored by v2.5, not by the model evaluated here.** v2.5 is this
-same recipe refit on 100% of players (fit + val). It therefore has no held-out
-number of its own; v2.4 below is the recipe's report card, and the per-yip buy
+**The sheet is not scored by the model evaluated here.** v3.5 scores it, on top
+of v2.5, which is this same recipe refit on 100% of players (fit + val). v2.5
+therefore has no held-out number of its own; v2.4 below is the recipe's report card, and the per-yip buy
 thresholds are computed on THIS held-out run and passed to v2.5 as a file. The numbers below are the **deployable
 calibrated probabilities** (calibrators applied before metrics), and the
 calibrators were fit on cross-fitted OOF predictions — never on this val
@@ -34,7 +34,7 @@ label and both are cut:
    (100% covered every year, identical for debuted and never-debuted).
 
 Cost of honesty, same split: debut@3 AP **0.593 → 0.525**, debut@6 **0.611 →
-0.569**. Every number below is post-fix. `tools/leak_audit.py` re-runs the
+0.569**. Every number below is post-fix. `evals/leak_audit.py` re-runs the
 model-free checks (future-blindness of all features, outcome-dependent
 coverage, source stamping, identity across the split, banned features and
 staleness inside the promoted bundles) and gates the weekly sheet.

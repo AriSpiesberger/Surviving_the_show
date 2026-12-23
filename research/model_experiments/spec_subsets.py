@@ -50,7 +50,7 @@ def main():
         subprocess.run([py, "-m", "prospects.model.v3", "recalibrate", "--heldout-xgb", str(d / "v3.pkl"),
                         "--heldout-cal", str(d / "cal.pkl"), "--write", str(d / "cal.pkl")], check=True,
                        stdout=subprocess.DEVNULL)
-        subprocess.run([py, "-m", "prospects.evaluation.run", "--xgb", str(d / "v3.pkl"), "--calibrators",
+        subprocess.run([py, "-m", "evals.run", "--xgb", str(d / "v3.pkl"), "--calibrators",
                         str(d / "cal.pkl"), "--threshold", "0.6", "--out-dir", str(d / "evaluation")],
                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         hl = json.load(open(d / "evaluation" / "headline.json"))

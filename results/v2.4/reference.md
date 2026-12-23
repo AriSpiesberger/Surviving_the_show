@@ -35,9 +35,9 @@ python -m prospects.model.train.hazards --force
 python -m prospects.model.pipelines.prod --skip-xgb --skip-buylist
 
 # validation — calibrated, headline at the publish horizon (h=6)
-python -m prospects.evaluation.run --xgb runs/current/models/joint_xgb_v2.4.pkl \
+python -m evals.run --xgb runs/current/models/joint_xgb_v2.4.pkl \
     --calibrators runs/current/models/calibrators_v2.4.pkl --threshold 0.6 --eval-horizon 6
-python -m prospects.evaluation.report
+python -m evals.report
 
 # buy list — P(debut <= 3y) thesis, CDF timing + debut window
 python -m prospects.buylist.build --xgb runs/current/models/joint_xgb_v2.4.pkl \

@@ -21,13 +21,9 @@ secrets.json
 archive/
 logs/
 
-# Runs: only the published evaluation packets are tracked
+# Runs are local. Finished reports are published to results/ (python -m evals.publish)
 runs/*
 !runs/README.md
-!runs/current/
-runs/current/*
-!runs/current/evaluation/
-!runs/current/evaluation_v3/
 
 # Reference: re-fetchable caches and experiment output
 reference/**/milb_season_stats.csv

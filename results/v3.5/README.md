@@ -13,6 +13,9 @@ card.
 
 Weighted AP at 6 years is 0.466, with `MLB_DEBUT` counted twice.
 
+The calibration columns are in-sample: the final calibrator was fitted on these players. See the
+[caveats](../README.md#read-these-with-care) and the [model card](../../models/v3.5/README.md).
+
 ## Files
 
 | File | Contents |

@@ -1,6 +1,6 @@
 {
-  "model": "runs\\ext3\\models\\v3.pkl",
-  "val_long": "C:\\Users\\arisp\\Documents\\Research\\Surviving_the_show\\runs\\ext3\\training\\oof_val_long.csv",
+  "model": "runs/ext3/models/v3.pkl",
+  "val_long": "runs/ext3/training/oof_val_long.csv",
   "eval_horizon": 6,
   "weighted_ap": 0.46624569247520914,
   "per_event": [

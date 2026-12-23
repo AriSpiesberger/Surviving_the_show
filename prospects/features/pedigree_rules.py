@@ -17,7 +17,7 @@ signing_bonus_usd
     international: 0% covered in every era.
     => usable only for draft_year >= 2017 and draft_round <= 10.
 
-See tools/leak_audit.py for the checks that established this and that should be
+See evals/leak_audit.py for the checks that established this and that should be
 re-run after any data refresh.
 """
 from __future__ import annotations

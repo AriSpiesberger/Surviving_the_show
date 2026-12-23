@@ -15,7 +15,7 @@ calibration). These checks therefore never consult the model's metrics:
   4 identity           no real player sits on both sides of the fit/val split
   5 deployed bundles   no banned feature is inside a promoted model
 
-    python tools/leak_audit.py            # exit 1 on any FAIL
+    python evals/leak_audit.py            # exit 1 on any FAIL
 """
 from __future__ import annotations
 

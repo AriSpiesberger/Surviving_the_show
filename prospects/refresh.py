@@ -240,7 +240,7 @@ def build_plan(args) -> list[tuple[str, str, object]]:
         ("oof", "OOF folds + hazards + joint_xgb.pkl",
          _py("prospects.model.pipelines.oof", *tag_args)),
         ("evaluate", "held-out metrics + report",
-         _py("prospects.evaluation.run", *tag_args)),
+         _py("evals.run", *tag_args)),
         # --force: without it the step prints "already exist" and exits 0, so the
         # model that scores the live sheet silently stays frozen at whatever was
         # last trained. On 2026-09-17 that was a Sep-8 file with 329 features,
@@ -339,7 +339,7 @@ def main():
     # The evaluation README regenerates from whatever run.py just wrote; it is
     # cheap and pointless to fail the run over, so it rides along with evaluate.
     if any(n == "evaluate" and rc == 0 for n, rc, _ in results):
-        run_cmd("report", _py("prospects.evaluation.report",
+        run_cmd("report", _py("evals.report",
                               *(["--tag", args.tag] if args.tag else [])))
 
     _banner("REFRESH COMPLETE")

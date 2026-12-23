@@ -52,4 +52,5 @@ on stay in `prospects/model/train/`.
 
 Every script's docstring states its question and how to run it. `exp_blend`, `exp_hazard_form`,
 `exp_rank_debut`, `exp_temporal_encoder`, `exp_walkforward` and `exp_walkforward4`
-are earlier screens not listed above.
+are earlier screens not listed above. `partial_val_set` built the inputs for the partial-season test
+and still points at old file paths.

@@ -33,10 +33,10 @@ prospects-pull = "prospects.data.pull:main"
 prospects-refresh = "prospects.refresh:main"
 
 [tool.setuptools.packages.find]
-# The importable package. `tools/` and `tests/` are deliberately excluded:
+# The importable packages. `tools/` and `tests/` are deliberately excluded:
 # they are run as scripts against an installed copy of the package, not
 # imported by it.
-include = ["prospects*"]
+include = ["prospects*", "evals*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -12,12 +12,12 @@ Both arms must use the SAME --partial-seed and the SAME val cohort so the
 emitted (player, snap) rows line up one-for-one:
 
   # arm A — baseline model on partial inputs
-  python -m prospects.evaluation.partial_val_set \
+  python research/model_experiments/partial_val_set.py \
       --hazards scratch/v20b_oof/fold5_hazards.pkl \
       --out results/training/v2.0b_valpartial_baselineHaz_long.csv
 
   # arm B — partial model on partial inputs
-  python -m prospects.evaluation.partial_val_set \
+  python research/model_experiments/partial_val_set.py \
       --hazards scratch/v20b_oof_partial/fold5_hazards.pkl \
       --out results/training/v2.0b_valpartial_partialHaz_long.csv
 

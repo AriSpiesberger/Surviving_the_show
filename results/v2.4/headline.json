@@ -1,6 +1,6 @@
 {
-  "model": "C:\\Users\\arisp\\Documents\\Research\\Surviving_the_show\\runs\\ext3\\models\\joint_xgb_v2.4.pkl",
-  "val_long": "C:\\Users\\arisp\\Documents\\Research\\Surviving_the_show\\runs\\ext3\\training\\oof_val_long.csv",
+  "model": "runs/ext3/models/joint_xgb_v2.4.pkl",
+  "val_long": "runs/ext3/training/oof_val_long.csv",
   "eval_horizon": 6,
   "weighted_ap": 0.433995852988304,
   "per_event": [

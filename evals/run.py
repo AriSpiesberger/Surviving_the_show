@@ -21,7 +21,7 @@ All cells emit: n, pos, base_rate, auc, ap, ap_lift, plus threshold-0.5
 precision/recall/F1/accuracy + tp/fp/tn/fn for the buy-list cutoff view.
 
 Usage:
-    python -m prospects.evaluation.run
+    python -m evals.run
 """
 from __future__ import annotations
 

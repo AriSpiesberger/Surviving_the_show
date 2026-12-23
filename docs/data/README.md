@@ -55,7 +55,7 @@ an A/B run. The [`tools/scouting`](../../tools/scouting) scripts rebuild the fil
 ## Rule for adding a field
 
 A field is usable only where its coverage does not depend on the outcome. Signing bonus and service
-time both leaked the debut label this way. `tools/leak_audit.py` checks for it.
+time both leaked the debut label this way. `evals/leak_audit.py` checks for it.
 
 ## Detail pages
 

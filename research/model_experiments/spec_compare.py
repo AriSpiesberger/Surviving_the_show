@@ -23,7 +23,7 @@ from prospects.model.joint import realized_by_h
 
 SPEC = {"MLB_DEBUT": ["control", "v3"], "TOP_100_PROSPECT": ["control", "haz"],
         "ESTABLISHED_MLB": ["control", "v3", "v3cond", "haz"], "STAR_PLUS_ELITE": ["v3cond", "haz"]}
-from prospects.evaluation.run import EVENT_WEIGHTS as WEIGHT   # debut x2, as in the headline weighted AP
+from evals.run import EVENT_WEIGHTS as WEIGHT   # debut x2, as in the headline weighted AP
 
 
 def load(run):

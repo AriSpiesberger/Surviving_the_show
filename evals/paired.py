@@ -5,11 +5,11 @@ tokens come from the DB it was trained on) and saved per row; the comparison the
 rows both share and the labels of the reference run, with a paired player bootstrap.
 
     # 1. score (once per bundle, in that bundle's environment)
-    python -m prospects.evaluation.paired score --xgb runs/current/models/v3.pkl \
+    python -m evals.paired score --xgb runs/current/models/v3.pkl \
         --calibrators runs/current/models/calibrators_v3.pkl --out runs/current/scratch/val_rows_v3.csv
-    RUN_TAG=ext3 PROSPECT_MODEL_DB=prospects_ext3.db python -m prospects.evaluation.paired score ...
+    RUN_TAG=ext3 PROSPECT_MODEL_DB=prospects_ext3.db python -m evals.paired score ...
     # 2. compare (labels from the first file's val long)
-    python -m prospects.evaluation.paired compare --ref runs/current/scratch/val_rows_v3.csv \
+    python -m evals.paired compare --ref runs/current/scratch/val_rows_v3.csv \
         --new runs/ext3/scratch/val_rows_v3.csv --labels runs/current/training/oof_val_long.csv
 """
 from __future__ import annotations
@@ -39,7 +39,7 @@ def score(a):
 
 
 def compare(a):
-    from prospects.evaluation.run import EVENT_WEIGHTS
+    from evals.run import EVENT_WEIGHTS
     r = pd.read_csv(a.ref)
     n = pd.read_csv(a.new)
     v = pd.read_csv(a.labels, low_memory=False)

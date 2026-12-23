@@ -201,11 +201,11 @@ def run_retrain() -> int:
         ("retrain/v2.4-promote", [py, "-m", "prospects.model.train.promote_v22",
                                   "--source", v24_dir, "--bag-name", "joint_xgb_exp5_bag.pkl",
                                   "--version", "v2.4"], None),
-        ("retrain/v2.4-eval", [py, "-m", "prospects.evaluation.run",
+        ("retrain/v2.4-eval", [py, "-m", "evals.run",
                                "--xgb", str(models / "joint_xgb_v2.4.pkl"),
                                "--calibrators", str(models / "calibrators_v2.4.pkl"),
                                "--threshold", "0.6"], None),
-        ("retrain/v2.4-report", [py, "-m", "prospects.evaluation.report"], None),
+        ("retrain/v2.4-report", [py, "-m", "evals.report"], None),
         ("retrain/v2.4-thresholds", [py, "-m", "prospects.buylist.build",
                                      "--xgb", str(models / "joint_xgb_v2.4.pkl"),
                                      "--calibrators", str(models / "calibrators_v2.4.pkl"),
@@ -225,7 +225,7 @@ def run_retrain() -> int:
     steps += [(f"retrain/{label}", cmd, None) for label, cmd in v3_build_steps(threads="16")]
     steps += [
         # Gate: no sheet from a model that fails the leak / freshness audit (covers v3*.pkl).
-        ("retrain/leak-audit", [py, str(REPO_ROOT / "tools" / "leak_audit.py")], None),
+        ("retrain/leak-audit", [py, str(REPO_ROOT / "evals" / "leak_audit.py")], None),
         # v2.5 fallback sheet, written next to the published one
         ("retrain/v2.5-buylist", sheet_cmd([
             "--out-all", str(_RUN.buy_list_all).replace("all_scored", "all_scored_v25"),

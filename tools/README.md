@@ -1,9 +1,7 @@
 # tools
 
-Hand-run scripts. Run them from the repo root, for example `python tools/leak_audit.py`.
-
-`leak_audit.py` checks features and promoted bundles for label leaks and stale models. The weekly
-retrain stops if it fails.
+Hand-run scripts. Run them from the repo root. Read a script's docstring first: some have no
+`--help` and start writing files straight away. The leak audit is in [`evals/`](../evals/README.md).
 
 ## scouting/
 

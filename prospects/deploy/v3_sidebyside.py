@@ -97,7 +97,7 @@ def main():
     ap.add_argument("--skip-build", action="store_true", help="reuse existing v3 bundles")
     args = ap.parse_args()
     steps = v3_build_steps(args.encoder, args.seeds, args.threads, args.spec, build=not args.skip_build)
-    steps.append(("v3/leak-audit", [sys.executable, str(REPO_ROOT / "tools" / "leak_audit.py")]))
+    steps.append(("v3/leak-audit", [sys.executable, str(REPO_ROOT / "evals" / "leak_audit.py")]))
     steps.append(("v3/sheet", v3_sheet_cmd(str(_RUN.buy_list_all).replace("all_scored", "all_scored_v3"),
                                            str(_RUN.buy_list_final).replace("final", "final_v3"))))
     for label, cmd in steps:
